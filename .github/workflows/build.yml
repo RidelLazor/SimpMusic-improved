@@ -28,6 +28,7 @@ jobs:
         with:
           name: android-foss-debug-apk
           path: androidApp/build/outputs/apk/debug/*.apk
+          compression-level: 9
           if-no-files-found: error
 
   lyrics-tests:
@@ -74,10 +75,26 @@ jobs:
         run: ./gradlew exportLibraryDefinitions -PisFullBuild=false --no-configuration-cache
       - name: Stage libmpv and create desktop app
         run: ./gradlew :composeApp:mpvSetupAll :desktopApp:createDistributable -PisFullBuild=false --no-configuration-cache
-      - name: Archive app preserving executable permissions
-        run: tar -czf desktop-${{ matrix.platform }}.tar.gz -C desktopApp/build/compose/binaries/main/app .
+      # LZMA2 compresses the bundled JVM better than gzip. GitHub wraps this
+      # tar.xz in its artifact ZIP; the tar preserves macOS/Linux permissions.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Archive app with maximum XZ compression
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          COPYFILE_DISABLE: '1'
+        run: |
+          set -o pipefail
+          tar -cf - -C desktopApp/build/compose/binaries/main/app . | python -c 'import lzma, os, shutil, sys; f=lzma.open("desktop-" + os.environ["PLATFORM"] + ".tar.xz", "wb", preset=9); shutil.copyfileobj(sys.stdin.buffer, f, 1024*1024); f.close()'
+      - name: Verify compressed archive
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: python -c 'import lzma, os, shutil; f=lzma.open("desktop-" + os.environ["PLATFORM"] + ".tar.xz", "rb"); out=open(os.devnull, "wb"); shutil.copyfileobj(f, out, 1024*1024); out.close(); f.close()'
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.platform }}
-          path: desktop-${{ matrix.platform }}.tar.gz
+          path: desktop-${{ matrix.platform }}.tar.xz
+          # XZ is already compressed; recompressing it wastes time and can enlarge it.
+          compression-level: 0
           if-no-files-found: error
