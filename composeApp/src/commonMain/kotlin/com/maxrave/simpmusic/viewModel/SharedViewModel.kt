@@ -298,6 +298,8 @@ class SharedViewModel(
     private val _shareSavedLyrics: MutableStateFlow<Boolean> = MutableStateFlow(true)
     val shareSavedLyrics: StateFlow<Boolean> get() = _shareSavedLyrics
 
+    private val lyricsRequest = LatestLyricsRequest(viewModelScope)
+
     init {
         viewModelScope.launch {
             log("SharedViewModel init")
@@ -398,6 +400,7 @@ class SharedViewModel(
                     it.songEntity?.videoId
                 }.collectLatest { state ->
                     canvasJob?.cancel()
+                    lyricsRequest.cancel()
                     _nowPlayingState.value = state
 
                     // Seed the timeline from METADATA as soon as the track is known, instead of
@@ -912,28 +915,26 @@ class SharedViewModel(
         }
     }
 
-    private fun getSavedLyrics(track: Track) {
-        viewModelScope.launch {
-            lyricsCanvasRepository.getSavedLyrics(track.videoId).cancellable().collectLatest { lyrics ->
-                if (lyrics != null) {
-                    val lyricsData = lyrics.toLyrics()
-                    Logger.d(tag, "Saved Lyrics $lyricsData")
-                    updateLyrics(
-                        track.videoId,
-                        track.durationSeconds ?: 0,
-                        lyricsData,
-                        false,
-                        LyricsProvider.OFFLINE,
-                    )
-                    getAITranslationLyrics(
-                        track.videoId,
-                        lyricsData,
-                    )
-                } else if (_nowPlayingState.value?.songEntity?.videoId == track.videoId) {
-                    // The end of every provider and of the offline cache: the one place the app
-                    // knows this song has no lyrics, which is what offers Add lyrics.
-                    _nowPlayingScreenData.update { it.copy(lyricsNotFound = true) }
-                }
+    private suspend fun getSavedLyrics(track: Track) {
+        lyricsCanvasRepository.getSavedLyrics(track.videoId).cancellable().collectLatest { lyrics ->
+            if (lyrics != null) {
+                val lyricsData = lyrics.toLyrics()
+                Logger.d(tag, "Saved Lyrics $lyricsData")
+                updateLyrics(
+                    track.videoId,
+                    track.durationSeconds ?: 0,
+                    lyricsData,
+                    false,
+                    LyricsProvider.OFFLINE,
+                )
+                getAITranslationLyrics(
+                    track.videoId,
+                    lyricsData,
+                )
+            } else if (_nowPlayingState.value?.songEntity?.videoId == track.videoId) {
+                // The end of every provider and of the offline cache: the one place the app
+                // knows this song has no lyrics, which is what offers Add lyrics.
+                _nowPlayingScreenData.update { it.copy(lyricsNotFound = true) }
             }
         }
     }
@@ -1399,6 +1400,7 @@ class SharedViewModel(
     }
 
     fun stopPlayer() {
+        lyricsRequest.cancel()
         _nowPlayingScreenData.value = NowPlayingScreenData.initial()
         _nowPlayingState.value = null
         mediaPlayerHandler.resetSongAndQueue()
@@ -1658,13 +1660,14 @@ class SharedViewModel(
         song: SongEntity,
         duration: Int,
     ) {
-        // A live broadcast has nothing to sync lyrics to — the "duration" mpv reports for it is only
-        // its seek window — so no provider is asked. Every caller comes through here.
-        if (LiveStreamRegistry.isLive(song.videoId)) return
+        // Older provider chains must not overwrite the latest request, including through a fallback.
+        lyricsRequest.cancel()
+        // BetterLyrics needs a known duration; the timeline collector retries when it becomes available.
+        if (duration <= 0 || LiveStreamRegistry.isLive(song.videoId)) return
         // A fetch in flight is not "no lyrics": switching the provider re-fetches the same song, and
         // Add lyrics offered meanwhile could be saved over the lyrics the new provider finds.
         _nowPlayingScreenData.update { it.copy(lyricsNotFound = false) }
-        viewModelScope.launch {
+        lyricsRequest.launch {
             val videoId = song.videoId
             log("Get Lyrics From Format for $videoId", LogLevel.WARN)
             val artistName = song.artistName
@@ -1820,98 +1823,94 @@ class SharedViewModel(
             }
     }
 
-    private fun getLrclibLyrics(
+    private suspend fun getLrclibLyrics(
         song: SongEntity,
         artist: String,
         duration: Int,
     ) {
-        viewModelScope.launch {
-            lyricsCanvasRepository
-                .getLrclibLyricsData(
-                    artist,
-                    song.title,
-                    duration,
-                ).collectLatest { res ->
-                    val data = res.data
-                    when (res) {
-                        is Resource.Success if (data != null && !data.isDeleted(song.videoId, LyricsProvider.LRCLIB)) -> {
-                            Logger.d(tag, "Get Lyrics Data Success")
-                            updateLyrics(
+        lyricsCanvasRepository
+            .getLrclibLyricsData(
+                artist,
+                song.title,
+                duration,
+            ).collectLatest { res ->
+                val data = res.data
+                when (res) {
+                    is Resource.Success if (data != null && !data.isDeleted(song.videoId, LyricsProvider.LRCLIB)) -> {
+                        Logger.d(tag, "Get Lyrics Data Success")
+                        updateLyrics(
+                            song.videoId,
+                            duration,
+                            res.data,
+                            false,
+                            LyricsProvider.LRCLIB,
+                        )
+                        insertLyrics(
+                            res.data?.toLyricsEntity(
                                 song.videoId,
-                                duration,
-                                res.data,
-                                false,
-                                LyricsProvider.LRCLIB,
-                            )
-                            insertLyrics(
-                                res.data?.toLyricsEntity(
-                                    song.videoId,
-                                ) ?: return@collectLatest,
-                            )
-                            getAITranslationLyrics(
-                                song.videoId,
-                                data,
-                            )
-                        }
+                            ) ?: return@collectLatest,
+                        )
+                        getAITranslationLyrics(
+                            song.videoId,
+                            data,
+                        )
+                    }
 
-                        else -> {
-                            getSavedLyrics(
-                                song.toTrack().copy(
-                                    durationSeconds = duration,
-                                ),
-                            )
-                        }
+                    else -> {
+                        getSavedLyrics(
+                            song.toTrack().copy(
+                                durationSeconds = duration,
+                            ),
+                        )
                     }
                 }
-        }
+            }
     }
 
-    private fun getBetterLyrics(
+    private suspend fun getBetterLyrics(
         song: SongEntity,
         artist: String,
         duration: Int,
     ) {
-        viewModelScope.launch {
-            lyricsCanvasRepository
-                .getBetterLyrics(
-                    artist,
-                    song.title,
-                    duration,
-                ).collectLatest { res ->
-                    val data = res.data
-                    when (res) {
-                        is Resource.Success if (data != null && !data.isDeleted(song.videoId, LyricsProvider.BETTER_LYRICS)) -> {
-                            Logger.d(tag, "Get BetterLyrics Success")
-                            updateLyrics(
+        lyricsCanvasRepository
+            .getBetterLyrics(
+                artist,
+                song.title,
+                duration,
+            ).collectLatest { res ->
+                val data = res.data
+                when (res) {
+                    is Resource.Success if (data != null && !data.isDeleted(song.videoId, LyricsProvider.BETTER_LYRICS)) -> {
+                        Logger.d(tag, "Get BetterLyrics Success")
+                        updateLyrics(
+                            song.videoId,
+                            duration,
+                            data,
+                            false,
+                            LyricsProvider.BETTER_LYRICS,
+                        )
+                        insertLyrics(
+                            data.toLyricsEntity(
                                 song.videoId,
-                                duration,
-                                data,
-                                false,
-                                LyricsProvider.BETTER_LYRICS,
-                            )
-                            insertLyrics(
-                                data.toLyricsEntity(
-                                    song.videoId,
-                                ),
-                            )
-                            getAITranslationLyrics(
-                                song.videoId,
-                                data,
-                            )
-                        }
+                            ),
+                        )
+                        getAITranslationLyrics(
+                            song.videoId,
+                            data,
+                        )
+                    }
 
-                        else -> {
-                            log("Get BetterLyrics Error: ${res.message}", LogLevel.WARN)
-                            getSimpMusicLyrics(
-                                song.videoId,
-                                song,
-                                artist,
-                                duration,
-                            )
-                        }
+                    else -> {
+                        log("Get BetterLyrics Error: ${res.message}", LogLevel.WARN)
+                        getSimpMusicLyrics(
+                            song.videoId,
+                            song,
+                            artist,
+                            duration,
+                        )
                     }
                 }
-        }
+            }
     }
 
     private suspend fun getSimpMusicTranslatedLyrics(
@@ -2039,46 +2038,44 @@ class SharedViewModel(
         }
     }
 
-    private fun getSpotifyLyrics(
+    private suspend fun getSpotifyLyrics(
         track: Track,
         query: String,
         duration: Int? = null,
     ) {
-        viewModelScope.launch {
-            Logger.d("Check SpotifyLyrics", "SpotifyLyrics $query")
-            lyricsCanvasRepository
-                .getSpotifyLyrics(dataStoreManager, query, duration, track.title, track.artists?.map { it.name }.orEmpty())
-                .cancellable()
-                .collect { response ->
-                Logger.d("Check SpotifyLyrics", response.toString())
-                val data = response.data
-                when (response) {
-                    is Resource.Success if (data != null && !data.isDeleted(track.videoId, LyricsProvider.SPOTIFY)) -> {
-                        insertLyrics(
-                            data.toLyricsEntity(
-                                track.videoId,
-                            ),
-                        )
-                        updateLyrics(
+        Logger.d("Check SpotifyLyrics", "SpotifyLyrics $query")
+        lyricsCanvasRepository
+            .getSpotifyLyrics(dataStoreManager, query, duration, track.title, track.artists?.map { it.name }.orEmpty())
+            .cancellable()
+            .collect { response ->
+            Logger.d("Check SpotifyLyrics", response.toString())
+            val data = response.data
+            when (response) {
+                is Resource.Success if (data != null && !data.isDeleted(track.videoId, LyricsProvider.SPOTIFY)) -> {
+                    insertLyrics(
+                        data.toLyricsEntity(
                             track.videoId,
-                            duration ?: 0,
-                            data,
-                            false,
-                            LyricsProvider.SPOTIFY,
-                        )
-                        getAITranslationLyrics(
-                            track.videoId,
-                            data,
-                        )
-                    }
+                        ),
+                    )
+                    updateLyrics(
+                        track.videoId,
+                        duration ?: 0,
+                        data,
+                        false,
+                        LyricsProvider.SPOTIFY,
+                    )
+                    getAITranslationLyrics(
+                        track.videoId,
+                        data,
+                    )
+                }
 
-                    else -> {
-                        getLrclibLyrics(
-                            track.toSongEntity(),
-                            track.artists.toListName().firstOrNull() ?: "",
-                            duration ?: 0,
-                        )
-                    }
+                else -> {
+                    getLrclibLyrics(
+                        track.toSongEntity(),
+                        track.artists.toListName().firstOrNull() ?: "",
+                        duration ?: 0,
+                    )
                 }
             }
         }
