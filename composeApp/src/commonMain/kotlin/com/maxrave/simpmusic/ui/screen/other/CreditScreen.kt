@@ -138,7 +138,7 @@ fun CreditScreen(
             // Website button
             TextButton(
                 onClick = {
-                    openUrl("https://simpmusic.org")
+                    openUrl("https://github.com/RidelLazor/SimpMusic-improved")
                 },
                 modifier =
                     Modifier
