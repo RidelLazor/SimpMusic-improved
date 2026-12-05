@@ -33,8 +33,10 @@ class RichSyncReconciliationTest {
     }
 
     @Test fun refusesDifferentTextTimingAndIncompleteContent() {
-        assertNull(reconcileSimpMusicRichSync(original, better.copy(lines = listOf(line("9306", better.lines!!.first().words.replace("ngar", "no")))))
-        assertNull(reconcileSimpMusicRichSync(original, better.copy(lines = listOf(line("9306", better.lines!!.first().words.replace("00:09.44", "00:09.49")))))
+        val wrongText = better.copy(lines = listOf(line("9306", better.lines!!.first().words.replace("ngar", "no"))))
+        val wrongTime = better.copy(lines = listOf(line("9306", better.lines!!.first().words.replace("00:09.44", "00:09.49"))))
+        assertNull(reconcileSimpMusicRichSync(original, wrongText))
+        assertNull(reconcileSimpMusicRichSync(original, wrongTime))
         assertNull(reconcileSimpMusicRichSync(original, better.copy(lines = better.lines!! + line("11000", "unmarked text"))))
         assertNull(reconcileSimpMusicRichSync(original, better.copy(syncType = "LINE_SYNCED")))
     }
