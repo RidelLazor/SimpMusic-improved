@@ -109,6 +109,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
 import org.koin.core.component.inject
 import org.simpmusic.lastfm.completeLogin
@@ -1749,13 +1750,32 @@ class SharedViewModel(
                     false,
                     LyricsProvider.SIMPMUSIC,
                 )
-                insertLyrics(
-                    data.toLyricsEntity(videoId),
-                )
-                getSimpMusicTranslatedLyrics(
-                    videoId,
-                    data,
-                )
+                // Some older SimpMusic rich-sync copies inserted spaces between syllables.
+                // Compare against BetterLyrics only for the selected default provider. Keep the
+                // already-displayed SimpMusic data if the reference fails or differs in any fragment.
+                val repaired =
+                    if (data.syncType == "RICH_SYNCED" && dataStoreManager.lyricsProvider.first() == DataStoreManager.SIMPMUSIC) {
+                        withTimeoutOrNull(8_000L) {
+                            val result = lyricsCanvasRepository.getBetterLyrics(artist.orEmpty(), song.title, duration).firstOrNull()
+                            val reference = result?.data
+                            if (result is Resource.Success && reference != null && !reference.isDeleted(videoId, LyricsProvider.BETTER_LYRICS)) {
+                                reconcileSimpMusicRichSync(data, reference)
+                            } else {
+                                null
+                            }
+                        }
+                    } else {
+                        null
+                    }
+                val stillShown = nowPlayingScreenData.value.lyricsData?.let { shown ->
+                    shown.videoId == videoId && shown.lyricsProvider == LyricsProvider.SIMPMUSIC && shown.lyrics.id == data.id
+                } == true
+                if (stillShown && repaired != null && !data.isDeleted(videoId, LyricsProvider.SIMPMUSIC)) {
+                    updateLyrics(videoId, duration, repaired, false, LyricsProvider.SIMPMUSIC)
+                }
+                if (stillShown) {
+                    getSimpMusicTranslatedLyrics(videoId, repaired ?: data)
+                }
             } else if (dataStoreManager.spotifyLyrics.first() == TRUE) {
                 getSpotifyLyrics(
                     song.toTrack().copy(durationSeconds = duration),
