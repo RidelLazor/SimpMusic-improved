@@ -522,7 +522,7 @@ SimpMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מ�
     <string name="later">מאוחר יותר</string>
     <string name="give_a_star">סימון בכוכב</string>
     <string name="enjoying_simpmusic">נהנים מאפליקציית PoleMusic</string>
-    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">אם אתם נהנים מהשימוש ב-SimpMusic, סמנו את SimpMusic בכוכב ב-GitHub או השאירו חוות דעת ב</string>
+    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">אם אתם נהנים מהשימוש ב-PoleMusic, סמנו את PoleMusic בכוכב ב-GitHub או השאירו חוות דעת ב</string>
     <string name="if_you_love_my_work_consider">"אם אתם אוהבים את העבודה שלי, תשקלו "</string>
     <string name="buying_me_a_coffee">לקנות לי קפה.</string>
     <string name="footguns_promo_title">כל מלכודת שנפלתי בה</string>
@@ -639,8 +639,8 @@ SimpMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מ�
     <string name="intro_login_to_lastfm">התחבר כדי לתעד את ההאזנות שלך</string>
     <string name="enable_scrobbling">הפעל תיעוד</string>
     <string name="scrobbling_info">שלח את מה שאתה מאזין לו לפרופיל ה-Last.fm שלך</string>
-    <string name="lastfm_login_step_1">פתח את עמוד ה-Last.fm והענק ל-SimpMusic גישה לחשבון שלך.</string>
-    <string name="lastfm_login_step_2">SimpMusic יפתח שוב מעצמו לאחר שתעניק גישה.</string>
+    <string name="lastfm_login_step_1">פתח את עמוד ה-Last.fm והענק ל-PoleMusic גישה לחשבון שלך.</string>
+    <string name="lastfm_login_step_2">PoleMusic יפתח שוב מעצמו לאחר שתעניק גישה.</string>
     <string name="lastfm_open_authorize_page">פתח את Last.fm</string>
     <string name="lastfm_login_failed">לא ניתן היה להתחבר אל Last.fm. אנא נסה שוב.</string>
     <string name="lastfm_paste_callback_title">לא חזרת אוטומטית?</string>
@@ -745,7 +745,7 @@ SimpMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מ�
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">יבא פלייליסטים</string>
     <string name="import_playlists_from_other_apps">יבא פלייליסטים מאפליקציה אחרת</string>
-    <string name="import_data_intro">ייבוא מביא פלייליסטים שהומרו מ-Spotify או מאפליקציית לקוח אחרת של YouTube Music.\nכלי המרה: https://www.simpmusic.org/tools\nב-SimpMusic, ניתן לייבא רק קבצי פלייליסט בפורמט שלנו</string>
+    <string name="import_data_intro">ייבוא מביא פלייליסטים שהומרו מ-Spotify או מאפליקציית לקוח אחרת של YouTube Music.\nכלי המרה: https://www.simpmusic.org/tools\nב-PoleMusic, ניתן לייבא רק קבצי פלייליסט בפורמט שלנו</string>
     <string name="import_reading_file">קורא קובץ…</string>
     <string name="import_progress_songs">%1$d מתוך %2$d שירים</string>
     <string name="import_result">נוצרו %1$d פלייליסטים ויובאו %2$d שירים.</string>

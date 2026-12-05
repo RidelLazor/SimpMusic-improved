@@ -300,7 +300,7 @@
     <string name="older_first">Cũ trước</string>
     <string name="newer_first">Mới trước</string>
     <string name="added_date">Ngày thêm vào</string>
-    <string name="credit_app">Một ứng dụng âm nhạc đơn giản sử dụng dữ liệu từ YouTube Music \n\nSimpMusic là một dự án nguồn mở để phát nhạc từ YouTube và YouTube Music mà không bị quảng cáo và theo dõi. SimpMusic cung cấp nhiều tính năng:\n\n - Phát nhạc \n - Lời bài hát được đồng bộ hóa\n - Cá nhân hóa dữ liệu\n - v.v… \n\nSimpMusic luôn miễn phí và không có quảng cáo\n\nXây dựng với ❤️ bởi Nguyên Đức Tuấn Minh (maxrave-dev)</string>
+
     <string name="issue_tracker">Theo dõi lỗi</string>
     <string name="featured_playlists">Danh sách phát nổi bật</string>
     <string name="featured_inArtist">Nổi bật</string>
@@ -514,7 +514,7 @@
     <string name="later">Để sau</string>
     <string name="give_a_star">Tặng một sao</string>
     <string name="enjoying_simpmusic">Yêu thích PoleMusic</string>
-    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">Nếu bạn yêu thích SimpMusic, sao SimpMusic trên GitHub hoặc để lại một đánh giá trên</string>
+    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">Nếu bạn yêu thích PoleMusic, sao PoleMusic trên GitHub hoặc để lại một đánh giá trên</string>
     <string name="if_you_love_my_work_consider">"Nếu bạn cảm thấy yêu thích những gì tôi làm, có thể "</string>
     <string name="buying_me_a_coffee">mua cho tôi một ly cà phê.</string>
     <string name="footguns_promo_title">Mỗi cái bẫy tôi rơi vào</string>
@@ -631,8 +631,8 @@
     <string name="intro_login_to_lastfm">Đăng nhập để ghi lại những gì bạn nghe</string>
     <string name="enable_scrobbling">Bật scrobbling</string>
     <string name="scrobbling_info">Gửi những gì bạn nghe lên tài khoản Last.fm của bạn</string>
-    <string name="lastfm_login_step_1">Mở trang Last.fm và cho phép SimpMusic quyền truy cập vào tài khoản của bạn.</string>
-    <string name="lastfm_login_step_2">SimpMusic sẽ tự mở lại app khi đã có quyền truy cập cần thiết.</string>
+    <string name="lastfm_login_step_1">Mở trang Last.fm và cho phép PoleMusic quyền truy cập vào tài khoản của bạn.</string>
+    <string name="lastfm_login_step_2">PoleMusic sẽ tự mở lại app khi đã có quyền truy cập cần thiết.</string>
     <string name="lastfm_open_authorize_page">Mở Last.fm</string>
     <string name="lastfm_login_failed">Không thể đăng nhập vào Last.fm. Hãy thử lại.</string>
     <string name="lastfm_paste_callback_title">Không thể quay lại app tự động?</string>
@@ -737,7 +737,7 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">Nhập danh sách phát</string>
     <string name="import_playlists_from_other_apps">Nhập danh sách phát từ ứng dụng khác</string>
-    <string name="import_data_intro">Tính năng nhập sẽ thêm các danh sách phát đã chuyển đổi từ Spotify hoặc một ứng dụng YT Music khác.\nCông cụ chuyển đổi: https://www.simpmusic.org/tools\nSimpMusic chỉ nhập được tệp danh sách phát theo định dạng riêng của SimpMusic</string>
+    <string name="import_data_intro">Tính năng nhập sẽ thêm các danh sách phát đã chuyển đổi từ Spotify hoặc một ứng dụng YT Music khác.\nCông cụ chuyển đổi: https://www.simpmusic.org/tools\nPoleMusic chỉ nhập được tệp danh sách phát theo định dạng riêng của PoleMusic</string>
     <string name="import_reading_file">Đang đọc tệp…</string>
     <string name="import_progress_songs">%1$d / %2$d bài hát</string>
     <string name="import_result">Đã tạo %1$d danh sách phát và nhập %2$d bài hát.</string>

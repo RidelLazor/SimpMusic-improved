@@ -69,6 +69,8 @@ jobs:
           distribution: microsoft
           java-version: '21'
           cache: gradle
+      - name: Test guest-only credential handling
+        run: ./gradlew :data:jvmTest --tests "com.maxrave.data.dataStore.GuestDataStoreManagerTest" -PisFullBuild=false --no-configuration-cache
       - name: Run JVM tests
         run: ./gradlew :lyricsService:jvmTest :composeApp:jvmTest -PisFullBuild=false --no-configuration-cache
 

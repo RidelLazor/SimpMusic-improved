@@ -292,7 +292,7 @@
     <string name="older_first">由舊至新</string>
     <string name="newer_first">最新作品</string>
     <string name="added_date">已添加日期</string>
-    <string name="credit_app">SimpMusic是一個開放原始碼、零廣告、使用YouTube Music作為後端的簡單音樂應用程式 \n\n用於從YouTube和YouTube Music串流音樂。SimpMusic提供許多功能：\n\n - 串流音樂\n - 同步歌詞\n - 個人化資料\n - 等等... \n\nSimpMusic總是免費，無廣告\n\n由Tuan Minh Nguyen Duc (maxrave) 開發 ❤️</string>
+
     <string name="issue_tracker">回報問題</string>
     <string name="featured_playlists">精選播放清單</string>
     <string name="featured_inArtist">已發布</string>
@@ -500,7 +500,7 @@
     <string name="later">以後再說</string>
     <string name="give_a_star">給個星吧</string>
     <string name="enjoying_simpmusic">享受PoleMusic</string>
-    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">如果你享受使用SimpMusic，就在GitHub給個星或者評論吧</string>
+    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">如果你享受使用PoleMusic，就在GitHub給個星或者評論吧</string>
     <string name="if_you_love_my_work_consider">"若你認可我的工作，考慮 "</string>
     <string name="buying_me_a_coffee">請我喝杯咖啡。</string>
     <string name="footguns_promo_title">我跌入的每個陷阱</string>
@@ -610,8 +610,8 @@
     <string name="intro_login_to_lastfm">登入以記錄您的收聽記錄</string>
     <string name="enable_scrobbling">啟用 Scrobbling</string>
     <string name="scrobbling_info">將您的播放記錄傳送至您的 Last.fm 個人檔案</string>
-    <string name="lastfm_login_step_1">開啟 Last.fm 頁面，並授予 SimpMusic 存取您帳戶的權限。</string>
-    <string name="lastfm_login_step_2">授予存取權限後，SimpMusic 將會自動重新開啟。</string>
+    <string name="lastfm_login_step_1">開啟 Last.fm 頁面，並授予 PoleMusic 存取您帳戶的權限。</string>
+    <string name="lastfm_login_step_2">授予存取權限後，PoleMusic 將會自動重新開啟。</string>
     <string name="lastfm_open_authorize_page">開啟 Last.fm</string>
     <string name="lastfm_login_failed">無法登入 Last.fm。請再試一次。</string>
     <string name="lastfm_paste_callback_title">沒有自動恢復嗎？</string>
@@ -716,7 +716,7 @@
     <string name="audio_output_hdmi">HDMI裝置</string>
     <string name="import_data">匯入播放清單</string>
     <string name="import_playlists_from_other_apps">從其他軟體匯入播放清單</string>
-    <string name="import_data_intro">匯入功能可將Spotify或其他YouTube音樂用戶端套用轉換後的播放清單匯入SimpMusic。 \n轉換工具：https://www.simpmusic.org/tools\nSimpMusic僅支援匯入我們自身格式的播放清單檔案</string>
+    <string name="import_data_intro">匯入功能可將Spotify或其他YouTube音樂用戶端套用轉換後的播放清單匯入PoleMusic。 \n轉換工具：https://www.simpmusic.org/tools\nPoleMusic僅支援匯入我們自身格式的播放清單檔案</string>
     <string name="import_reading_file">正在讀取檔案…</string>
     <string name="import_progress_songs">%1$d 首/%2$d 首</string>
     <string name="import_result">創建了 %1$d 個播放列表，並匯入了 %2$d 首歌曲。</string>

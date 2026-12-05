@@ -302,7 +302,7 @@
     <string name="older_first">Äldre först</string>
     <string name="newer_first">Nyare först</string>
     <string name="added_date">Datum då den lades till</string>
-    <string name="credit_app">En enkel musikapp som använder YouTube Music som datakälla \n\nSimpMusic är ett projekt med öppen källkod för att strömma musik från YouTube och YouTube Music utan annonser och spårning. SimpMusic har många funktioner:\n\n - Strömma musik \n - Synkroniserade låttexter\n - Personanpassade data\n - med mera … \n\nSimpMusic är alltid gratis och utan annonser\n\nSkapad med ❤️ av Tuan Minh Nguyen Duc (maxrave-dev)</string>
+
     <string name="issue_tracker">Ärendehantering</string>
     <string name="featured_playlists">Utvalda spellistor</string>
     <string name="featured_inArtist">Medverkar på</string>
@@ -517,7 +517,7 @@
     <string name="later">Senare</string>
     <string name="give_a_star">Ge en stjärna</string>
     <string name="enjoying_simpmusic">Gillar du PoleMusic?</string>
-    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">Om du gillar SimpMusic kan du ge projektet en stjärna på GitHub eller lämna en recension på</string>
+    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">Om du gillar PoleMusic kan du ge projektet en stjärna på GitHub eller lämna en recension på</string>
     <string name="if_you_love_my_work_consider">"Om du uppskattar mitt arbete kan du överväga att "</string>
     <string name="buying_me_a_coffee">bjuda mig på en kaffe.</string>
     <string name="footguns_promo_title">Alla fallgropar jag hamnade i</string>
@@ -634,8 +634,8 @@
     <string name="intro_login_to_lastfm">Logga in för att skrobbla det du lyssnar på</string>
     <string name="enable_scrobbling">Aktivera skrobbling</string>
     <string name="scrobbling_info">Skicka det du spelar till din Last.fm-profil</string>
-    <string name="lastfm_login_step_1">Öppna Last.fm-sidan och ge SimpMusic åtkomst till ditt konto.</string>
-    <string name="lastfm_login_step_2">SimpMusic öppnas igen automatiskt när du har gett åtkomst.</string>
+    <string name="lastfm_login_step_1">Öppna Last.fm-sidan och ge PoleMusic åtkomst till ditt konto.</string>
+    <string name="lastfm_login_step_2">PoleMusic öppnas igen automatiskt när du har gett åtkomst.</string>
     <string name="lastfm_open_authorize_page">Öppna Last.fm</string>
     <string name="lastfm_login_failed">Det gick inte att logga in på Last.fm. Försök igen.</string>
     <string name="lastfm_paste_callback_title">Öppnades inte appen igen automatiskt?</string>
@@ -740,7 +740,7 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">Importera spellistor</string>
     <string name="import_playlists_from_other_apps">Importera spellistor från en annan app</string>
-    <string name="import_data_intro">Med importfunktionen kan du importera spellistor som har konverterats från Spotify eller en annan YouTube Music-klient.\nKonverteringsverktyg: https://www.simpmusic.org/tools\nI SimpMusic kan endast spellistefiler i SimpMusics eget format importeras</string>
+    <string name="import_data_intro">Med importfunktionen kan du importera spellistor som har konverterats från Spotify eller en annan YouTube Music-klient.\nKonverteringsverktyg: https://www.simpmusic.org/tools\nI PoleMusic kan endast spellistefiler i PoleMusics eget format importeras</string>
     <string name="import_reading_file">Läser filen…</string>
     <string name="import_progress_songs">Låtar: %1$d av %2$d</string>
     <string name="import_result">Skapade spellistor: %1$d. Importerade låtar: %2$d.</string>

@@ -277,7 +277,7 @@
     <string name="older_first">较早的优先</string>
     <string name="newer_first">较新的在前</string>
     <string name="added_date">已添加日期</string>
-    <string name="credit_app">使用 YouTube Music 作为后端的简单音乐应用 \n\nSimpMusic 是一个开源项目，可以在没有广告和跟踪的情况下从 YouTube 和 YouTube Music 中流式播放音乐。SimpMusic 提供许多功能：\n\n - 流媒体音乐 \n - 同步歌词 \n - 个性化数据 \n -等等… \n\nSimpMusic始终是免费的，没有广告\n\n Tuan Minh Nguyen Duc(Maxrave-dev) 用 ❤️ 构建</string>
+
     <string name="issue_tracker">问题跟踪</string>
     <string name="featured_playlists">精选歌单</string>
     <string name="featured_inArtist">精选开启</string>
@@ -413,7 +413,7 @@
     <string name="later">稍后询问</string>
     <string name="give_a_star">给颗星星</string>
     <string name="enjoying_simpmusic">享受PoleMusic吧</string>
-    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">如果你喜欢SimpMusic，别忘了在Github给SimpMusic点星星或留好评</string>
+    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">如果你喜欢PoleMusic，别忘了在Github给PoleMusic点星星或留好评</string>
     <string name="if_you_love_my_work_consider">"如果你喜欢我的工作，请考虑： "</string>
     <string name="buying_me_a_coffee">软件称心多雅意，薄酬一杯解劳辛。</string>
     <string name="fade_audio_effect">音频淡入淡出</string>
@@ -512,8 +512,8 @@
     <string name="intro_login_to_lastfm">登录以记录您听到的内容</string>
     <string name="enable_scrobbling">启用播放记录</string>
     <string name="scrobbling_info">将您播放的内容发送到您的 Last.fm </string>
-    <string name="lastfm_login_step_1">打开 Last.fm 页面并授予SimpMusic 对您账户的访问权限。</string>
-    <string name="lastfm_login_step_2">若您授予访问权限，SimpMusic将再次打开 last.fm 登录页。</string>
+    <string name="lastfm_login_step_1">打开 Last.fm 页面并授予PoleMusic 对您账户的访问权限。</string>
+    <string name="lastfm_login_step_2">若您授予访问权限，PoleMusic将再次打开 last.fm 登录页。</string>
     <string name="lastfm_open_authorize_page">打开 Last.fm</string>
     <string name="lastfm_login_failed">无法登录到 Last.fm，请重试。</string>
     <string name="lastfm_paste_callback_title">没有自动返回？</string>

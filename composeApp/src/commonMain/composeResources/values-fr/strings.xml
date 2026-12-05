@@ -302,7 +302,7 @@
     <string name="older_first">Les plus anciens en premier</string>
     <string name="newer_first">Les plus récents en premier</string>
     <string name="added_date">Date d'ajout</string>
-    <string name="credit_app">Une application musicale simple utilisant YouTube Music pour le backend \n\nSimpMusic est un projet open source pour diffuser de la musique à partir de YouTube et YouTube Music sans publicité ni suivi. SimpMusic offre de nombreuses fonctionnalités :\n\n - Streaming de musique \n - Paroles synchronisées\n - Personnaliser les données\n - etc… \n\nSimpMusic est toujours gratuit et sans publicité\n\nConstruit avec ❤️ de Tuan Minh Nguyen Duc (maxrave-dev)</string>
+
     <string name="issue_tracker">Suivi des problèmes</string>
     <string name="featured_playlists">Playlists à la une</string>
     <string name="featured_inArtist">Présenté sur</string>
@@ -517,7 +517,7 @@
     <string name="later">Plus tard</string>
     <string name="give_a_star">Donner une étoile</string>
     <string name="enjoying_simpmusic">Profiter de PoleMusic</string>
-    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">Si vous appréciez SimpMusic, ajoutez-le à vos favoris sur GitHub ou laissez un avis sur</string>
+    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">Si vous appréciez PoleMusic, ajoutez-le à vos favoris sur GitHub ou laissez un avis sur</string>
     <string name="if_you_love_my_work_consider">"Si vous appréciez mon travail, pensez à "</string>
     <string name="buying_me_a_coffee">m'offrir un café.</string>
     <string name="footguns_promo_title">Tous les pièges dans lesquels je suis tombé</string>
@@ -634,8 +634,8 @@
     <string name="intro_login_to_lastfm">Connectez-vous pour enregistrer ce que vous écoutez</string>
     <string name="enable_scrobbling">Activer le scrobbling</string>
     <string name="scrobbling_info">Envoyez ce que vous écoutez sur votre profil Last.fm</string>
-    <string name="lastfm_login_step_1">Ouvrez la page Last.fm et autorisez SimpMusic à accéder à votre compte.</string>
-    <string name="lastfm_login_step_2">SimpMusic se relance automatiquement dès que vous lui avez accordé l'accès.</string>
+    <string name="lastfm_login_step_1">Ouvrez la page Last.fm et autorisez PoleMusic à accéder à votre compte.</string>
+    <string name="lastfm_login_step_2">PoleMusic se relance automatiquement dès que vous lui avez accordé l'accès.</string>
     <string name="lastfm_open_authorize_page">Ouvrir Last.fm</string>
     <string name="lastfm_login_failed">Impossible de se connecter à Last.fm. Veuillez réessayer.</string>
     <string name="lastfm_paste_callback_title">Ça n'est pas revenu tout seul ?</string>
@@ -740,7 +740,7 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">Importer des playlists</string>
     <string name="import_playlists_from_other_apps">Importer des playlists depuis une autre application</string>
-    <string name="import_data_intro">La fonction d'importation permet d'importer des playlists converties depuis Spotify ou une autre application cliente de YouTube Music.\nOutil de conversion : https://www.simpmusic.org/tools\nDans SimpMusic, seules les playlists au format propre à l'application peuvent être importées</string>
+    <string name="import_data_intro">La fonction d'importation permet d'importer des playlists converties depuis Spotify ou une autre application cliente de YouTube Music.\nOutil de conversion : https://www.simpmusic.org/tools\nDans PoleMusic, seules les playlists au format propre à l'application peuvent être importées</string>
     <string name="import_reading_file">Lecture du fichier…</string>
     <string name="import_progress_songs">%1$d sur %2$d titres</string>
     <string name="import_result">%1$d playlists ont été créées et %2$d titres ont été importés.</string>

@@ -322,29 +322,8 @@ internal class LibrarySyncHostRepositoryImpl(
         phoneId: String,
         payload: ByteArray,
     ): ByteArray {
-        val phone = prefs.current().phones.first { it.phoneId == phoneId }
-        val bundle = loginSyncJson.decodeFromString(LoginBundle.serializer(), payload.decodeToString())
-        val offered = bundle.services()
-        // Nothing is signed in until the user here says so: holding the paired key is not enough, a lost
-        // phone must not be able to switch this computer's accounts. A second phone sending while one
-        // prompt is open is turned down rather than queued behind it.
-        val taken: List<LoginSyncService> =
-            if (offered.isEmpty() || !loginPrompt.tryLock()) {
-                emptyList()
-            } else {
-                try {
-                    val answer = CompletableDeferred<Boolean>()
-                    loginAnswer = answer
-                    _pendingLogins.value = ReceivedLogins(phone.name, offered)
-                    // Answered before the phone stops waiting (its request gives up after 120 s).
-                    if (withTimeoutOrNull(LOGIN_ANSWER_MS) { answer.await() } == true) loginStore.restore(bundle) else emptyList()
-                } finally {
-                    loginAnswer = null
-                    _pendingLogins.value = null
-                    loginPrompt.unlock()
-                }
-            }
-        return loginSyncJson.encodeToString(LoginSyncAck.serializer(), LoginSyncAck(taken.map { it.name })).encodeToByteArray()
+        // This fork is guest-only. Paired devices can still sync libraries, but not accounts.
+        return loginSyncJson.encodeToString(LoginSyncAck.serializer(), LoginSyncAck(emptyList())).encodeToByteArray()
     }
 
     override fun answerLogins(accept: Boolean) {

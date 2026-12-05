@@ -897,11 +897,7 @@ fun NowPlayingScreenContent(
                         sharedViewModel.onUIEvent(UIEvent.UpdateProgress(((timestamp * 100) / total).toFloat()))
                     }
                 },
-                onLogIn = {
-                    showCommentsSheet = false
-                    onDismiss()
-                    navController.navigate(LoginDestination)
-                },
+                onLogIn = {},
                 onDismiss = { showCommentsSheet = false },
                 initialDraft = commentDraft,
             )

@@ -282,7 +282,7 @@
     <string name="older_first">Terlama dulu</string>
     <string name="newer_first">Terbaru dulu</string>
     <string name="added_date">Tanggal ditambahkan</string>
-    <string name="credit_app">Aplikasi musik sederhana yang menggunakan YouTube Music untuk backend \n\nSimpMusic adalah proyek sumber terbuka untuk streaming musik dari YouTube dan YouTube Music tanpa iklan dan pelacakan. SimpMusic menyediakan banyak fitur:\n\n - Streaming musik\n - Lirik yang disinkronkan\n - Personalisasi data\n - dll... \n\nSimpMusic selalu gratis dan tidak ada iklan\n\nDibangun dengan ❤️ oleh Tuan Minh Nguyen Duc (maxrave-dev)</string>
+
     <string name="issue_tracker">Pelacakan Masalah</string>
     <string name="featured_playlists">Daftar Putar Unggulan</string>
     <string name="featured_inArtist">Termasuk di</string>
@@ -421,7 +421,7 @@
     <string name="later">Nanti</string>
     <string name="give_a_star">Berikan bintang</string>
     <string name="enjoying_simpmusic">Menikmati PoleMusic</string>
-    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">Jika Anda menikmati penggunaan SimpMusic, beri bintang pada SimpMusic di GitHub atau tinggalkan ulasan di sana</string>
+    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">Jika Anda menikmati penggunaan PoleMusic, beri bintang pada PoleMusic di GitHub atau tinggalkan ulasan di sana</string>
     <string name="if_you_love_my_work_consider">"Jika Anda menyukai karya saya, pertimbangkan "</string>
     <string name="buying_me_a_coffee">membelikanku secangkir kopi.</string>
     <string name="fade_audio_effect">Efek audio memudar</string>

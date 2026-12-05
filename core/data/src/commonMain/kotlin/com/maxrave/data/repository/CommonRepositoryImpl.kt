@@ -52,7 +52,8 @@ internal class CommonRepositoryImpl(
         dataStoreManager: DataStoreManager,
         isDevBuild: Boolean,
     ) {
-        youTube.cookiePath = cookiePath.toPath()
+        // Do not attach a previously saved yt-dlp cookie file in guest mode.
+        youTube.cookiePath = null
         coroutineScope.launch {
             val resetSpotifyToken =
                 launch {
@@ -89,10 +90,6 @@ internal class CommonRepositoryImpl(
                             youTube.cookie = null
                         }
                         Logger.d("YouTube", "New cookie")
-                        localDataSource.getUsedGoogleAccount()?.netscapeCookie?.let {
-                            writeTextToFile(it, cookiePath)
-                            Logger.w("YouTube", "Wrote cookie to file")
-                        }
                     }
                 }
             val pageIdJob =
@@ -100,10 +97,6 @@ internal class CommonRepositoryImpl(
                     dataStoreManager.pageId.distinctUntilChanged().collectLatest { pageId ->
                         youTube.pageId = pageId.ifEmpty { null }
                         Logger.d("YouTube", "New pageId")
-                        localDataSource.getUsedGoogleAccount()?.netscapeCookie?.let {
-                            writeTextToFile(it, cookiePath)
-                            Logger.w("YouTube", "Wrote cookie to file")
-                        }
                     }
                 }
             val authUserJob =

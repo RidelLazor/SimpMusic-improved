@@ -302,7 +302,7 @@
     <string name="older_first">Ältere zuerst</string>
     <string name="newer_first">Neue zuerst</string>
     <string name="added_date">Datum hinzugefügt</string>
-    <string name="credit_app">Eine einfache Musik-App mit YouTube Music als Backend \n\nSimpMusic ist ein Open-Source-Projekt zum Streamen von Musik von YouTube und YouTube Music ohne Werbung und Tracking. SimpMusic bietet viele Funktionen:\n\n - Musik streamen \n - Synchronisierte Liedtexte\n - Daten personalisieren\n - etc… \n\nSimpMusic ist immer kostenlos und ohne Werbung\n\nErstellen Sie mit ❤️ von Tuan Minh Nguyen Duc (maxrave-dev)</string>
+
     <string name="issue_tracker">Issue-Tracker</string>
     <string name="featured_playlists">Empfohlene Playlists</string>
     <string name="featured_inArtist">Zu hören in</string>
@@ -517,7 +517,7 @@
     <string name="later">später</string>
     <string name="give_a_star">Gebe einen Stern</string>
     <string name="enjoying_simpmusic">Spaß an PoleMusic</string>
-    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">Wenn dir SimpMusic gefällt, gib SimpMusic einen Stern auf Github oder lasse eine Rezension da</string>
+    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">Wenn dir PoleMusic gefällt, gib PoleMusic einen Stern auf Github oder lasse eine Rezension da</string>
     <string name="if_you_love_my_work_consider">"Wenn Dumeine Arbeit liebst, denk darüber nach "</string>
     <string name="buying_me_a_coffee">Mir einen Kaffee zu kaufen.</string>
     <string name="footguns_promo_title">Jede Falle, in die ich getappt bin</string>
@@ -634,8 +634,8 @@
     <string name="intro_login_to_lastfm">Melde dich an, um zu scrobbeln, was du hörst</string>
     <string name="enable_scrobbling">Scrobbling aktivieren</string>
     <string name="scrobbling_info">Sende das, was du dir Anhörst, an dein Last.fm Profil</string>
-    <string name="lastfm_login_step_1">Öffnen die Last.fm Seite und gewähre SimpMusic Zugriff auf dein Konto.</string>
-    <string name="lastfm_login_step_2">SimpMusic öffnet sich wieder eigenständig, sobald Du den Zugriff gewährt hast.</string>
+    <string name="lastfm_login_step_1">Öffnen die Last.fm Seite und gewähre PoleMusic Zugriff auf dein Konto.</string>
+    <string name="lastfm_login_step_2">PoleMusic öffnet sich wieder eigenständig, sobald Du den Zugriff gewährt hast.</string>
     <string name="lastfm_open_authorize_page">Last.fm öffnen</string>
     <string name="lastfm_login_failed">Anmeldung bei Last.fm fehlgeschlagen. Bitte versuche es erneut.</string>
     <string name="lastfm_paste_callback_title">Ist nicht automatisch zurückgekehrt?</string>

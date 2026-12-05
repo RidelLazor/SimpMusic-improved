@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.maxrave.data.dataStore.DataStoreManagerImpl
+import com.maxrave.data.dataStore.GuestDataStoreManager
 import com.maxrave.data.dataStore.createDataStoreInstance
 import com.maxrave.data.db.Converters
 import com.maxrave.data.db.MusicDatabase
@@ -70,7 +71,7 @@ val databaseModule =
         }
         // DatastoreManager
         single<DataStoreManager>(createdAtStart = true) {
-            DataStoreManagerImpl(get<DataStore<Preferences>>())
+            GuestDataStoreManager(DataStoreManagerImpl(get<DataStore<Preferences>>()))
         }
 
         // Move YouTube from Singleton to Koin DI
