@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
@@ -89,6 +90,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.intl.Locale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -210,6 +212,8 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.all
+import simpmusic.composeapp.generated.resources.app_icon
+import simpmusic.composeapp.generated.resources.app_name
 import simpmusic.composeapp.generated.resources.cancel
 import simpmusic.composeapp.generated.resources.chart
 import simpmusic.composeapp.generated.resources.commute
@@ -1081,6 +1085,34 @@ fun HomeScreen(
                                 WindowInsets.statusBars,
                             ),
                 )
+                // PoleMusic's own masthead is separate from the account/filter controls. The
+                // subtle spectrum echoes the logo without competing with album artwork.
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Image(
+                        painter = painterResource(Res.drawable.app_icon),
+                        contentDescription = null,
+                        modifier = Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(Res.string.app_name),
+                            style = typo().titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Box(
+                            Modifier.width(42.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(
+                                Brush.horizontalGradient(listOf(Color(0xFFFF4B78), Color(0xFFFFB32D), Color(0xFF26CDA8), Color(0xFF7857DB))),
+                            ),
+                        )
+                    }
+                }
                 // The avatar stays put and the chips scroll only to its right, clipped there instead of
                 // passing over it, each end faded while chips wait past that edge. On a phone held
                 // upright Create rides at the end of the chip row: the row is at least as wide as its

@@ -266,7 +266,7 @@
     <string name="saved_to_local_playlist">In lokaler Playlist gespeichert</string>
     <string name="if_you_want_to_unsync_this_playlist_please_go_to_local_playlist">Wenn du die Synchronisierung dieser Playlist aufheben möchtest, gehe bitte zur lokalen Playlist</string>
     <string name="log_in_to_get_YouTube_playlist">Melde dich an, um die YouTube-Playlist zu erhalten</string>
-    <string name="sync_playlist_warning">SimpMusic erstellt automatisch eine YouTube Music-Playlist. Bist du dir sicher?</string>
+    <string name="sync_playlist_warning">PoleMusic erstellt automatisch eine YouTube Music-Playlist. Bist du dir sicher?</string>
     <string name="syncing">Synchronisierung</string>
     <string name="unsync_playlist_warning">"Synchronisierung dieser Playlist aufheben? Diese Playlist wird nicht aus YouTube Music entfernt"</string>
     <string name="unsyncing">Synchronisierung wird aufgehoben</string>
@@ -283,7 +283,7 @@
     <string name="email">E-Mail</string>
     <string name="password">Passwort</string>
     <string name="please_enter_your_email_and_password">Bitte gebe deine E-Mail-Adresse und dein Passwort ein</string>
-    <string name="translation_language_message">Gebe den Sprachcode ein (z. B. de) (2 Buchstaben). Wenn du die Sprache SimpMusic nutzen möchtest, lasse dieses Feld leer.</string>
+    <string name="translation_language_message">Gebe den Sprachcode ein (z. B. de) (2 Buchstaben). Wenn du die Sprache PoleMusic nutzen möchtest, lasse dieses Feld leer.</string>
     <string name="invalid_language_code">Ungültiger Sprachcode</string>
     <string name="lyrics_provider_youtube">Songtexte von YouTube</string>
     <string name="lyrics_provider_betterlyrics">Liedtexte zur Verfügung gestellt von BetterLyrics</string>
@@ -373,7 +373,7 @@
     <string name="reverb_help_predelay_meaning">Die Vorverzögerung ist die Stille, bevor der Hall einsetzt. Eine längere Pause sorgt dafür, dass der trockene Klang klar bleibt und die Wände weiter in den Hintergrund rücken.</string>
     <string name="reverb_help_damping_meaning">Bei der Dämpfung beginnt der Ausklang, an Höhen zu verlieren. Er wird im Verlauf des Ausklingens noch dunkler, so wie Luft und weiche Oberflächen hohe Frequenzen absorbieren.</string>
     <string name="reverb_help_mix">„Mix“ bezeichnet den Anteil des „Wet“-Signals: Mit dem Schieberegler lässt sich einstellen, wie stark der Raumklang im Verhältnis zum „Dry“-Signal zu hören ist – dies funktioniert auf Android-Geräten und am Desktop identisch.</string>
-    <string name="sync_follow_to_youtube_description">Das Abonnieren eines Künstler in SimpMusic abonniert auch seinen Kanal auf Ihrem YouTube/YTM-Konto</string>
+    <string name="sync_follow_to_youtube_description">Das Abonnieren eines Künstler in PoleMusic abonniert auch seinen Kanal auf Ihrem YouTube/YTM-Konto</string>
     <string name="sync_follow_failed">YouTube-Abonnement konnte nicht aktualisiert werden</string>
     <string name="subscribed_on_youtube">Auf YouTube/YTM abonniert </string>
     <string name="unsubscribed_on_youtube">Auf YouTube/YTM deabonniert </string>
@@ -394,7 +394,7 @@
     <string name="enable_spotify_lyrics">Spotify Songtexte nutzen</string>
     <string name="spotify_lyrícs_info">Mehr Lyrics ohne Übersetzung</string>
     <string name="enable_canvas">Canvas nutzen</string>
-    <string name="canvas_info">Zeige Spotify Canvas in SimpMusic</string>
+    <string name="canvas_info">Zeige Spotify Canvas in PoleMusic</string>
     <string name="enable_animated_artwork">Animiertes Cover</string>
     <string name="animated_artwork_info">Spiele das animierte Cover des Albums anstelle eines Canvas ab. Es ist kein Konto erforderlich. Bei Alben ohne animiertes Cover wird weiterhin das Standbild angezeigt.</string>
     <string name="spotify_lyrics_provider">Songtexte bereitgestellt von Spotify</string>
@@ -469,7 +469,7 @@
     <string name="loading">Wird geladen</string>
     <string name="updating">Updating</string>
     <string name="go_to_log_in_page">Zur Anmeldeseite</string>
-    <string name="log_in_warning">YouTube Music erfordert jetzt das Einloggen um Musik zu streamen, Piped Instance kann manchmal nicht funktionieren. Du solltest dich bei YouTube anmelden, um ein besseres Erlebnis mit SimpMusic zu bekommen.</string>
+    <string name="log_in_warning">YouTube Music erfordert jetzt das Einloggen um Musik zu streamen, Piped Instance kann manchmal nicht funktionieren. Du solltest dich bei YouTube anmelden, um ein besseres Erlebnis mit PoleMusic zu bekommen.</string>
     <string name="spotify_canvas_cache">Canvas-Cache</string>
     <string name="clear_canvas_cache">Leere Canvas-Cache</string>
     <string name="listening_history">Hörverlauf</string>
@@ -516,7 +516,7 @@
     <string name="other_version">Andere Version</string>
     <string name="later">später</string>
     <string name="give_a_star">Gebe einen Stern</string>
-    <string name="enjoying_simpmusic">Spaß an SimpMusic</string>
+    <string name="enjoying_simpmusic">Spaß an PoleMusic</string>
     <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">Wenn dir SimpMusic gefällt, gib SimpMusic einen Stern auf Github oder lasse eine Rezension da</string>
     <string name="if_you_love_my_work_consider">"Wenn Dumeine Arbeit liebst, denk darüber nach "</string>
     <string name="buying_me_a_coffee">Mir einen Kaffee zu kaufen.</string>
@@ -708,7 +708,7 @@
     <string name="downvote">Negativ bewerten</string>
     <string name="vote_submitted">Danke für die Abstimmung über diesen Songtext!</string>
     <string name="vote_error">Fehler beim Senden</string>
-    <string name="open_app">SimpMusic öffnen</string>
+    <string name="open_app">PoleMusic öffnen</string>
     <string name="close_miniplayer">Mini-Player schließen</string>
     <string name="open_miniplayer">Mini-Player öffnen</string>
     <string name="quit_app">App beenden</string>
@@ -816,7 +816,7 @@ In SimpMusic können nur Playlist-Dateien in unserem eigenen Format importiert w
     <string name="wrapped_share">Teilen</string>
     <string name="wrapped_save">Speichern</string>
     <string name="wrapped_opening_title">Dein Jahr in Musik</string>
-    <string name="wrapped_opening_lead">Du hast SimpMusic geöffnet an</string>
+    <string name="wrapped_opening_lead">Du hast PoleMusic geöffnet an</string>
     <string name="wrapped_opening_days">%1$s von %2$s Tagen</string>
     <string name="wrapped_opening_tracks">%1$s Songs hast Du dir angehört.</string>
     <string name="wrapped_minutes_title">So viel Zeit hast du dieses Jahr mit Musik hören verbracht</string>
@@ -886,10 +886,10 @@ In SimpMusic können nur Playlist-Dateien in unserem eigenen Format importiert w
     <string name="month_full_dec">Dezember</string>
     <string name="login_sync_section">Geräte</string>
     <string name="login_sync_desktop_title">Vom Telefon aus anmelden</string>
-    <string name="login_sync_desktop_description">Scanne einen QR-Code mit SimpMusic auf Android, um deine Anmeldungen hierher zu übertragen</string>
+    <string name="login_sync_desktop_description">Scanne einen QR-Code mit PoleMusic auf Android, um deine Anmeldungen hierher zu übertragen</string>
     <string name="login_sync_android_title">Anmeldungen an Desktop senden</string>
-    <string name="login_sync_android_description">Scanne den QR-Code, der von SimpMusic auf deinem Computer angezeigt wird</string>
-    <string name="login_sync_desktop_instructions">Öffne auf deinem Smartphone „SimpMusic“ → „Einstellungen“ → %1$s und scanne dann diesen Code.</string>
+    <string name="login_sync_android_description">Scanne den QR-Code, der von PoleMusic auf deinem Computer angezeigt wird</string>
+    <string name="login_sync_desktop_instructions">Öffne auf deinem Smartphone „PoleMusic“ → „Einstellungen“ → %1$s und scanne dann diesen Code.</string>
     <string name="login_sync_pick_address">Wählen Sie eine Adresse aus, die Ihr Smartphone erreichen kann – entweder im selben Netzwerk oder über Tailscale.</string>
     <string name="login_sync_phone_connected">Telefon verbunden. Bestätigen Sie auf Ihrem Telefon um fortzufahren.</string>
     <string name="login_sync_received">Eingeloggt als %1$s</string>
@@ -908,9 +908,9 @@ In SimpMusic können nur Playlist-Dateien in unserem eigenen Format importiert w
     <string name="login_sync_sending">Wird gesendet…</string>
     <string name="login_sync_sent">Angemeldet auf %1$s: %2$s</string>
     <string name="login_sync_nothing_signed_in">Sie sind noch bei keinem Dienst angemeldet.</string>
-    <string name="login_sync_camera_needed">SimpMusic nutzt die Kamera ausschließlich dazu, den auf Ihrem Computer angezeigten Code zu scannen.</string>
+    <string name="login_sync_camera_needed">PoleMusic nutzt die Kamera ausschließlich dazu, den auf Ihrem Computer angezeigten Code zu scannen.</string>
     <string name="login_sync_allow_camera">Erlaube Kamera-Zugriff</string>
-    <string name="login_sync_camera_blocked">Der Kamerazugriff ist für SimpMusic deaktiviert. Aktiviere ihn in den Einstellungen, um den Code zu scannen.</string>
+    <string name="login_sync_camera_blocked">Der Kamerazugriff ist für PoleMusic deaktiviert. Aktiviere ihn in den Einstellungen, um den Code zu scannen.</string>
     <string name="login_sync_open_settings">Einstellungen öffnen</string>
     <string name="login_sync_no_camera">Keine Kamera zum Scannen des Codes verfügbar.</string>
     <string name="login_sync_unreachable">Der Computer konnte nicht erreicht werden. Stelle sicher, dass sich dein Smartphone im selben Netzwerk oder Tailnet befindet, und versuche es dann erneut.</string>
@@ -933,7 +933,7 @@ In SimpMusic können nur Playlist-Dateien in unserem eigenen Format importiert w
     <string name="taste_regenerate">Erneut generieren</string>
     <string name="taste_share_title">Teile deinen Musikgeschmack</string>
     <string name="taste_card_title">Mein Musik-Geschmack</string>
-    <string name="taste_card_subtitle">12 Monate auf SimpMusic</string>
+    <string name="taste_card_subtitle">12 Monate auf PoleMusic</string>
     <string name="receipt_open">Hörbeleg</string>
     <string name="receipt_share_title">Teile deinen Hörbrleg</string>
     <string name="receipt_order">Bestellung #%1$s für %2$s</string>

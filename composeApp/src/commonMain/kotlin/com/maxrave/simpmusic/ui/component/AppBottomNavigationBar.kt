@@ -170,7 +170,7 @@ internal fun FlatTabBar(
     collapsedContent: (@Composable () -> Unit)? = null,
 ) {
     val capsuleColor = MaterialTheme.colorScheme.surfaceContainer
-    val indicatorColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val indicatorColor = MaterialTheme.colorScheme.primaryContainer
     val tabWidth = flatTabWidth(tabs.size, availableWidth)
     val fullWidth = tabWidth * tabs.size + CapsuleInset * 2
     val selectedPosition = tabs.indexOfFirst { it.ordinal == selectedIndex }
@@ -241,7 +241,7 @@ internal fun FlatTabBar(
                         val selected = position == activePosition
                         val contentColor =
                             if (selected) {
-                                MaterialTheme.colorScheme.primary
+                                MaterialTheme.colorScheme.onPrimaryContainer
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             }
@@ -291,7 +291,7 @@ internal fun FlatSearchButton(
                 .clip(CircleShape)
                 .background(
                     if (selected) {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
+                        MaterialTheme.colorScheme.primaryContainer
                     } else {
                         MaterialTheme.colorScheme.surfaceContainer
                     },
@@ -301,7 +301,7 @@ internal fun FlatSearchButton(
         CompositionLocalProvider(
             LocalContentColor provides
                 if (selected) {
-                    MaterialTheme.colorScheme.primary
+                    MaterialTheme.colorScheme.onPrimaryContainer
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },

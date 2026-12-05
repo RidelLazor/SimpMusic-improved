@@ -154,7 +154,7 @@
     <string name="albums_inArtist">專輯</string>
     <string name="singles_inArtist">單曲</string>
     <string name="fans_might_also_like_inArtist">您也可能喜歡</string>
-    <string name="crash_log">SimpMusic當機了\n將當機報告傳送給開發者</string>
+    <string name="crash_log">PoleMusic當機了\n將當機報告傳送給開發者</string>
     <string name="crash">當機</string>
     <string name="send">傳送</string>
     <string name="mail_subject">回報</string>
@@ -215,7 +215,7 @@
     <string name="save">儲存</string>
     <string name="crop_cover">修剪</string>
     <string name="saved">已儲存</string>
-    <string name="sponsor_block_intro">SponsorBlock是一個免費開源的插件，用於跳過YouTube影片中煩人的部分。\n更多資訊： https://sponsor.ajay.app/\n在SimpMusic中，SponsorBlock僅在裝置線上時可用</string>
+    <string name="sponsor_block_intro">SponsorBlock是一個免費開源的插件，用於跳過YouTube影片中煩人的部分。\n更多資訊： https://sponsor.ajay.app/\n在PoleMusic中，SponsorBlock僅在裝置線上時可用</string>
     <string name="skip_sponsor_part_of_video">跳過影片中的贊助商部分</string>
     <string name="customactivityoncrash_error_activity_error_occurred_explanation">發生意外錯誤。請稍後再試。</string>
     <string name="customactivityoncrash_error_activity_restart_app">重啟應用程式</string>
@@ -256,7 +256,7 @@
     <string name="saved_to_local_playlist">已儲存到裝置播放清單</string>
     <string name="if_you_want_to_unsync_this_playlist_please_go_to_local_playlist">如果您想取消同步此播放列表，請前往裝置播放列表</string>
     <string name="log_in_to_get_YouTube_playlist">登入以取得YouTube播放清單</string>
-    <string name="sync_playlist_warning">SimpMusic將自動建立YouTube音樂播放清單。 你確定嗎？</string>
+    <string name="sync_playlist_warning">PoleMusic將自動建立YouTube音樂播放清單。 你確定嗎？</string>
     <string name="syncing">正在同步</string>
     <string name="unsync_playlist_warning">"取消同步此播放清單？ 該播放清單不會從YouTube Music中刪除 "</string>
     <string name="unsyncing">正取消同步</string>
@@ -273,7 +273,7 @@
     <string name="email">電子信箱</string>
     <string name="password">密碼</string>
     <string name="please_enter_your_email_and_password">請輸入您的電子信箱和密碼</string>
-    <string name="translation_language_message">輸入語言代碼（例如：en）（2 個字母）。 如果您想設定與SimpMusic的語言相同，請留空。</string>
+    <string name="translation_language_message">輸入語言代碼（例如：en）（2 個字母）。 如果您想設定與PoleMusic的語言相同，請留空。</string>
     <string name="invalid_language_code">無效的語言代碼</string>
     <string name="lyrics_provider_youtube">歌詞由Youtube提供</string>
     <string name="lyrics_provider_betterlyrics">歌詞由 BetterLyrics 提供</string>
@@ -359,7 +359,7 @@
     <string name="reverb_help_predelay_meaning">前延遲代表在混響開始前的安靜時間。較長的空隙會讓原聲顯得更加清晰並將虛擬牆面模擬得更遠。</string>
     <string name="reverb_help_damping_meaning">衰減是指聲音尾部開始失去高頻部分。隨著衰減，聲音會進一步變暗、便低沉，就像空氣和柔軟的表面吸收高頻一樣。</string>
     <string name="reverb_help_mix">混音指的是經處理後的音樂訊號的比例：滑桿用來設定你聽到的房間混響與原始音訊的比例，在Android和桌面端的邏輯是相同的。</string>
-    <string name="sync_follow_to_youtube_description">在SimpMusic上追蹤某位歌手，也請在您的YouTube帳號上訂閱他們的頻道。</string>
+    <string name="sync_follow_to_youtube_description">在PoleMusic上追蹤某位歌手，也請在您的YouTube帳號上訂閱他們的頻道。</string>
     <string name="sync_follow_failed">無法更新您的YouTube訂閱</string>
     <string name="subscribed_on_youtube">到 YouTube 上訂閱</string>
     <string name="unsubscribed_on_youtube">到 YouTube 上取消訂閱</string>
@@ -380,7 +380,7 @@
     <string name="enable_spotify_lyrics">啟用Spotify歌詞</string>
     <string name="spotify_lyrícs_info">更多原始歌詞</string>
     <string name="enable_canvas">啟用Canvas</string>
-    <string name="canvas_info">在SimpMusic中顯示Spotify Canvas</string>
+    <string name="canvas_info">在PoleMusic中顯示Spotify Canvas</string>
     <string name="enable_animated_artwork">動態專輯封面</string>
     <string name="animated_artwork_info">播放專輯的動態封面，而非Canvas封面。無需註冊帳號。沒有動態封面的專輯將保留靜態封面。</string>
     <string name="spotify_lyrics_provider">歌詞由Spotify提供</string>
@@ -452,7 +452,7 @@
     <string name="loading">載入中</string>
     <string name="updating">更新中</string>
     <string name="go_to_log_in_page">前往登入頁面</string>
-    <string name="log_in_warning">前端替代有時無法工作，現在只有您登入Youtube才能在SimpMusic播放音樂。</string>
+    <string name="log_in_warning">前端替代有時無法工作，現在只有您登入Youtube才能在PoleMusic播放音樂。</string>
     <string name="spotify_canvas_cache">Spotify Canvas快取</string>
     <string name="clear_canvas_cache">清理Spotify Canvas快取</string>
     <string name="listening_history">聆聽紀錄</string>
@@ -499,7 +499,7 @@
     <string name="other_version">其他版本</string>
     <string name="later">以後再說</string>
     <string name="give_a_star">給個星吧</string>
-    <string name="enjoying_simpmusic">享受SimpMusic</string>
+    <string name="enjoying_simpmusic">享受PoleMusic</string>
     <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">如果你享受使用SimpMusic，就在GitHub給個星或者評論吧</string>
     <string name="if_you_love_my_work_consider">"若你認可我的工作，考慮 "</string>
     <string name="buying_me_a_coffee">請我喝杯咖啡。</string>
@@ -684,7 +684,7 @@
     <string name="downvote">倒讚</string>
     <string name="vote_submitted">感謝你的投票！</string>
     <string name="vote_error">提交失敗</string>
-    <string name="open_app">打開 SimpMusic</string>
+    <string name="open_app">打開 PoleMusic</string>
     <string name="close_miniplayer">關閉迷你播放器</string>
     <string name="open_miniplayer">開啟迷你播放器</string>
     <string name="quit_app">退出app</string>
@@ -792,7 +792,7 @@
     <string name="wrapped_share">分享</string>
     <string name="wrapped_save">儲存</string>
     <string name="wrapped_opening_title">您的樂齡</string>
-    <string name="wrapped_opening_lead">您開啟SimpMusic的時機</string>
+    <string name="wrapped_opening_lead">您開啟PoleMusic的時機</string>
     <string name="wrapped_opening_days">已累積 %1$s / %2$s 天</string>
     <string name="wrapped_opening_tracks">過去播放了%1$s首歌。</string>
     <string name="wrapped_minutes_title">您今年花費了如此多的時間來聽歌</string>
@@ -864,8 +864,8 @@
     <string name="login_sync_desktop_title">從您的手機登入</string>
     <string name="login_sync_desktop_description">使用您的Android裝置掃描QR Code以在電腦上登入</string>
     <string name="login_sync_android_title">將登入狀態傳送到電腦上</string>
-    <string name="login_sync_android_description">掃描在您電腦的SimpMusic上顯示的QR碼</string>
-    <string name="login_sync_desktop_instructions">在您手機上的SimpMusic打開設定頁面→%1$s，然後掃描這個QR碼。</string>
+    <string name="login_sync_android_description">掃描在您電腦的PoleMusic上顯示的QR碼</string>
+    <string name="login_sync_desktop_instructions">在您手機上的PoleMusic打開設定頁面→%1$s，然後掃描這個QR碼。</string>
     <string name="login_sync_pick_address">選擇一個能讓您手機連線到電腦的裝置，無論是同一個區域網路、或是通過Tailscale內網穿透。</string>
     <string name="login_sync_phone_connected">手機已成功連線。請在您的手機上確認以繼續登入。</string>
     <string name="login_sync_received">已登入為 %1$s</string>
@@ -884,9 +884,9 @@
     <string name="login_sync_sending">傳送中……</string>
     <string name="login_sync_sent">已經在%1$s (%2$s) 登入</string>
     <string name="login_sync_nothing_signed_in">此裝置上沒有任何可以傳送的登入資訊。</string>
-    <string name="login_sync_camera_needed">SimpMusic 只會使用相機掃描您電腦上顯示的二維碼。</string>
+    <string name="login_sync_camera_needed">PoleMusic 只會使用相機掃描您電腦上顯示的二維碼。</string>
     <string name="login_sync_allow_camera">允許使用相機</string>
-    <string name="login_sync_camera_blocked">您的裝置已經禁止SimpMusic存取相機鏡頭。您或許會需要在裝置的設定中啟用此權限來掃描QR碼。</string>
+    <string name="login_sync_camera_blocked">您的裝置已經禁止PoleMusic存取相機鏡頭。您或許會需要在裝置的設定中啟用此權限來掃描QR碼。</string>
     <string name="login_sync_open_settings">開啟設定</string>
     <string name="login_sync_no_camera">找不到能用來掃描QR碼的鏡頭。</string>
     <string name="login_sync_unreachable">無法連接到電腦。請確保您的手機連接到相同網路，然後再試一次。</string>
@@ -909,7 +909,7 @@
     <string name="taste_regenerate">重新生成</string>
     <string name="taste_share_title">分享你的音樂品味</string>
     <string name="taste_card_title">我所喜歡的音樂</string>
-    <string name="taste_card_subtitle">在SimpMusic上的一年</string>
+    <string name="taste_card_subtitle">在PoleMusic上的一年</string>
     <string name="receipt_open">收聽明細</string>
     <string name="receipt_share_title">分享這張明細</string>
     <string name="receipt_order">%2$s 的訂單 #%1$s</string>

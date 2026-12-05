@@ -2014,7 +2014,7 @@ fun SheetSurface(
     // Unspecified: the sheet colour of the app theme, resolved inside SheetTheme.
     containerColor: Color = Color.Unspecified,
     // The card's shape with glass off; the glass shape follows the display instead.
-    flatShape: Shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
+    flatShape: Shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) = SheetTheme {
     val color = containerColor.takeOrElse { rememberSurfaceDarkColors().container }
@@ -2199,6 +2199,8 @@ fun ActionButton(
         modifier =
             Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 2.dp)
+                .clip(RoundedCornerShape(16.dp))
                 .wrapContentHeight(Alignment.CenterVertically)
                 .then(
                     if (enable) Modifier.clickable { onClick.invoke() } else Modifier.greyScale(),
@@ -2206,7 +2208,7 @@ fun ActionButton(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 20.dp),
+            modifier = Modifier.padding(horizontal = 8.dp),
         ) {
             Image(
                 imageVector = icon,
@@ -2214,7 +2216,10 @@ fun ActionButton(
                 modifier =
                     Modifier
                         .wrapContentSize(Alignment.Center)
-                        .padding(12.dp),
+                        .padding(4.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
+                        .padding(8.dp),
                 colorFilter =
                     if (enable) {
                         ColorFilter.tint(resolvedIconColor)

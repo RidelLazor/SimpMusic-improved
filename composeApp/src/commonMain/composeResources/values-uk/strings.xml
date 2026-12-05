@@ -157,7 +157,7 @@
     <string name="albums_inArtist">Альбоми</string>
     <string name="singles_inArtist">Сингли</string>
     <string name="fans_might_also_like_inArtist">Фанатам може також сподобатися</string>
-    <string name="crash_log">В SimpMusic стався збій. Вибачте за цю проблему.\nНадішліть журнал збою розробнику</string>
+    <string name="crash_log">В PoleMusic стався збій. Вибачте за цю проблему.\nНадішліть журнал збою розробнику</string>
     <string name="crash">Збій</string>
     <string name="send">Відправити</string>
     <string name="mail_subject">Повідомити про збій</string>
@@ -218,7 +218,7 @@
     <string name="save">Зберегти</string>
     <string name="crop_cover">Обрізати обкладинку</string>
     <string name="saved">Збережено</string>
-    <string name="sponsor_block_intro">SponsorBlock — це система краудсорсингу, яка дозволяє пропускати дратівливі фрагменти відео на YouTube.\nДетальніше: https://sponsor.ajay.app/\nУ SimpMusic функція SponsorBlock доступна лише в режимі онлайн</string>
+    <string name="sponsor_block_intro">SponsorBlock — це система краудсорсингу, яка дозволяє пропускати дратівливі фрагменти відео на YouTube.\nДетальніше: https://sponsor.ajay.app/\nУ PoleMusic функція SponsorBlock доступна лише в режимі онлайн</string>
     <string name="skip_sponsor_part_of_video">Пропустити частину відео зі спонсором</string>
     <string name="customactivityoncrash_error_activity_error_occurred_explanation">Виникла неочікувана помилка. Вибачте за незручності.</string>
     <string name="customactivityoncrash_error_activity_restart_app">Перезапустити додаток</string>
@@ -259,7 +259,7 @@
     <string name="saved_to_local_playlist">Збережено в локальному плейлисті</string>
     <string name="if_you_want_to_unsync_this_playlist_please_go_to_local_playlist">якщо ви хочете скасувати синхронізацію цього плейлиста, перейдіть до локального плейлиста</string>
     <string name="log_in_to_get_YouTube_playlist">Увійдіть, щоб отримати YouTube плейлист</string>
-    <string name="sync_playlist_warning">SimpMusic автоматично створить плейлист YouTube Music. Ви впевнені?</string>
+    <string name="sync_playlist_warning">PoleMusic автоматично створить плейлист YouTube Music. Ви впевнені?</string>
     <string name="syncing">Синхронізація</string>
     <string name="unsync_playlist_warning">"Скасувати синхронізацію цього плейлиста? Цей плейлист не буде видалено з YouTube Music"</string>
     <string name="unsyncing">Cкасування синхронізації</string>
@@ -276,7 +276,7 @@
     <string name="email">Адреса електронної пошти</string>
     <string name="password">Пароль</string>
     <string name="please_enter_your_email_and_password">Будь ласка, введіть адресу електронної пошти та пароль</string>
-    <string name="translation_language_message">Введіть код мови (наприклад: en) (2 літери). Якщо ви хочете встановити ту саму мову, що й у SimpMusic, залиште поле для редагування порожнім.</string>
+    <string name="translation_language_message">Введіть код мови (наприклад: en) (2 літери). Якщо ви хочете встановити ту саму мову, що й у PoleMusic, залиште поле для редагування порожнім.</string>
     <string name="invalid_language_code">Невірний код мови</string>
     <string name="lyrics_provider_youtube">Тексти пісень надані YouTube</string>
     <string name="lyrics_provider_betterlyrics">Текст пісні надано BetterLyrics</string>
@@ -367,7 +367,7 @@
     <string name="reverb_help_predelay_meaning">Попередня затримка — це пауза перед початком реверберації. Більш тривала пауза дозволяє зберегти чіткість «сухого» звуку та створює враження, ніби стіни віддаляються.</string>
     <string name="reverb_help_damping_meaning">Демпфірування — це момент, коли звук у кінці починає втрачати високі частоти. У міру затухання звук стає ще темнішим, так само, як повітря та м’які поверхні поглинають високі частоти.</string>
     <string name="reverb_help_mix">«Mix» — це частка сигналу з ефектами: повзунок визначає, яку частину звуку ви чуєте на тлі «сухого» сигналу; налаштування однакові як на Android, так і на настільних комп’ютерах.</string>
-    <string name="sync_follow_to_youtube_description">Підписка на виконавця в SimpMusic також означає підписку на його канал у вашому акаунті YouTube</string>
+    <string name="sync_follow_to_youtube_description">Підписка на виконавця в PoleMusic також означає підписку на його канал у вашому акаунті YouTube</string>
     <string name="sync_follow_failed">Не вдалося оновити вашу підписку на YouTube</string>
     <string name="subscribed_on_youtube">Підписано на YouTube</string>
     <string name="unsubscribed_on_youtube">Відписано на YouTube</string>
@@ -388,7 +388,7 @@
     <string name="enable_spotify_lyrics">Увімкнути Spotify Lyrics</string>
     <string name="spotify_lyrícs_info">Більше текстів пісень без перекладу</string>
     <string name="enable_canvas">Увімкнути Canvas</string>
-    <string name="canvas_info">Показувати Spotify Canvas у SimpMusic</string>
+    <string name="canvas_info">Показувати Spotify Canvas у PoleMusic</string>
     <string name="enable_animated_artwork">Анімовані ілюстрації</string>
     <string name="animated_artwork_info">Відтворюйте анімовану обкладинку альбому замість Canvas. Реєстрація не потрібна. Альбоми без анімованої обкладинки відображаються зі статичною обкладинкою.</string>
     <string name="spotify_lyrics_provider">Тексти пісень надані Spotify</string>
@@ -460,7 +460,7 @@
     <string name="loading">Завантаження</string>
     <string name="updating">Оновлення</string>
     <string name="go_to_log_in_page">Перейти на сторінку входу</string>
-    <string name="log_in_warning">YouTube Music тепер вимагає входу для потокової передачі музики, Piped Instance іноді теж не працює. Вам слід увійти на YouTube, щоб отримати кращий досвід роботи з SimpMusic.</string>
+    <string name="log_in_warning">YouTube Music тепер вимагає входу для потокової передачі музики, Piped Instance іноді теж не працює. Вам слід увійти на YouTube, щоб отримати кращий досвід роботи з PoleMusic.</string>
     <string name="spotify_canvas_cache">Кеш Spotify Canvas</string>
     <string name="clear_canvas_cache">Очистити кеш Canvas</string>
     <string name="listening_history">Історія прослуховування</string>
@@ -507,7 +507,7 @@
     <string name="other_version">Інші версії</string>
     <string name="later">Пізніше</string>
     <string name="give_a_star">Дати зірку</string>
-    <string name="enjoying_simpmusic">Подобається SimpMusic</string>
+    <string name="enjoying_simpmusic">Подобається PoleMusic</string>
     <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">Якщо вам подобається користуватися SimpMusic, оцініть SimpMusic на GitHub, або залиште свій відгук на</string>
     <string name="if_you_love_my_work_consider">"Якщо ви любите мою роботу, подумайте "</string>
     <string name="buying_me_a_coffee">купити мені каву.</string>
@@ -692,7 +692,7 @@
     <string name="downvote">Невподобати</string>
     <string name="vote_submitted">Дякуємо, що проголосували за цей текст!</string>
     <string name="vote_error">Не вдалося надіслати</string>
-    <string name="open_app">Відкрити SimpMusic</string>
+    <string name="open_app">Відкрити PoleMusic</string>
     <string name="close_miniplayer">Закрити міні-плеєр</string>
     <string name="open_miniplayer">Відкрити міні-плеєр</string>
     <string name="quit_app">Вийти</string>
@@ -800,7 +800,7 @@
     <string name="wrapped_share">Поділитися</string>
     <string name="wrapped_save">Зберегти</string>
     <string name="wrapped_opening_title">Ваш рік у музиці</string>
-    <string name="wrapped_opening_lead">Ви відкрили SimpMusic на</string>
+    <string name="wrapped_opening_lead">Ви відкрили PoleMusic на</string>
     <string name="wrapped_opening_days">%1$s з %2$s днів</string>
     <string name="wrapped_opening_tracks">Прослухано %1$s треків.</string>
     <string name="wrapped_minutes_title">Ви провели стільки часу цього року, слухаючи</string>
@@ -870,10 +870,10 @@
     <string name="month_full_dec">Грудень</string>
     <string name="login_sync_section">Пристрої</string>
     <string name="login_sync_desktop_title">Увійдіть за допомогою свого телефону</string>
-    <string name="login_sync_desktop_description">Відскануйте QR-код за допомогою додатка SimpMusic на Android, щоб увійти тут</string>
+    <string name="login_sync_desktop_description">Відскануйте QR-код за допомогою додатка PoleMusic на Android, щоб увійти тут</string>
     <string name="login_sync_android_title">Надіслати дані для входу на настільний ПК</string>
-    <string name="login_sync_android_description">Проскануйте QR-код від SimpMusic на своєму комп'ютері</string>
-    <string name="login_sync_desktop_instructions">На вашому телефоні відкрийте SimpMusic → Налаштування → %1$sі тоді скануйте цей код.</string>
+    <string name="login_sync_android_description">Проскануйте QR-код від PoleMusic на своєму комп'ютері</string>
+    <string name="login_sync_desktop_instructions">На вашому телефоні відкрийте PoleMusic → Налаштування → %1$sі тоді скануйте цей код.</string>
     <string name="login_sync_pick_address">Вкажіть адресу, до якої має доступ ваш телефон — у тій самій мережі або через Tailscale.</string>
     <string name="login_sync_phone_connected">Телефон підключений. Підтвердіть ваш телефон, щоб продовжити.</string>
     <string name="login_sync_received">Ви увійшли як %1$s</string>
@@ -892,9 +892,9 @@
     <string name="login_sync_sending">Надсилання…</string>
     <string name="login_sync_sent">Ви ввійшли в %1$s: %2$s</string>
     <string name="login_sync_nothing_signed_in">Ви ще не увійшли до жодного сервісу.</string>
-    <string name="login_sync_camera_needed">SimpMusic використовує камеру тільки для сканування коду на вашому комп'ютері.</string>
+    <string name="login_sync_camera_needed">PoleMusic використовує камеру тільки для сканування коду на вашому комп'ютері.</string>
     <string name="login_sync_allow_camera">Дозволити камеру</string>
-    <string name="login_sync_camera_blocked">Доступ до камери вимкнено для SimpMusic. Увімкніть його в Налаштуваннях для сканування коду.</string>
+    <string name="login_sync_camera_blocked">Доступ до камери вимкнено для PoleMusic. Увімкніть його в Налаштуваннях для сканування коду.</string>
     <string name="login_sync_open_settings">Відкрити налаштування</string>
     <string name="login_sync_no_camera">Немає камери для сканування коду.</string>
     <string name="login_sync_unreachable">Не вдалося зв'язатися з комп'ютером. Переконайтеся, що телефон знаходиться в тій ж мережі, потім спробуйте ще раз.</string>
@@ -917,7 +917,7 @@
     <string name="taste_regenerate">Згенерувати новий</string>
     <string name="taste_share_title">Поділитись музичним смаком</string>
     <string name="taste_card_title">Мій музичний смак</string>
-    <string name="taste_card_subtitle">12 місяців у SimpMusic</string>
+    <string name="taste_card_subtitle">12 місяців у PoleMusic</string>
     <string name="receipt_open">Чек за прослуховування</string>
     <string name="receipt_share_title">Поділитись чеком</string>
     <string name="receipt_order">Замовлення #%1$s для %2$s</string>
