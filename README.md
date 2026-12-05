@@ -1,3 +1,7 @@
+> **Community fork:** This repository is based on [maxrave-dev/SimpMusic](https://github.com/maxrave-dev/SimpMusic) and includes local lyrics and accessibility improvements. The modified [core project](https://github.com/maxrave-dev/core) is included in `core/`. Both projects remain under their original GPL-3.0 licenses. This is not an official SimpMusic release.
+>
+> GitHub Actions builds a debug-signed Android FOSS APK and unsigned desktop app distributions for Linux, Windows, and macOS. Download them from the workflow run's artifacts. They are experimental, not official release builds.
+
 <div align="center"> <img src="https://raw.githubusercontent.com/maxrave-dev/SimpMusic/dev/fastlane/metadata/android/en-US/images/featureGraphic.png"> <h1>SimpMusic</h1>  
 A FOSS YouTube Music client for Android and Desktop with many features from<br>Spotify, SponsorBlock, ReturnYouTubeDislike using Compose Multiplatform to develop.
 <br> 

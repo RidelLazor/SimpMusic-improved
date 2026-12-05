@@ -80,10 +80,12 @@ import androidx.navigation.NavController
 import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.simpmusic.extension.LyricsStagger
 import com.maxrave.simpmusic.extension.ParsedRichSyncLine
+import com.maxrave.simpmusic.extension.WordTiming
 import com.maxrave.simpmusic.extension.animateScrollAndAnchorItemTop
 import com.maxrave.simpmusic.extension.animateScrollAndCentralizeItem
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.parseRichSyncWords
+import com.maxrave.simpmusic.extension.richSyncText
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.NowPlayingScreenData
 import com.maxrave.simpmusic.viewModel.SharedViewModel
@@ -105,10 +107,8 @@ private const val TAG = "LyricsView"
 // playback, a wedged player — can never drift further than the granularity we already live with.
 private const val PLAYHEAD_TICK_MS = 50L
 
-// A rich-synced line followed by a silence at least this long gets a row of dots standing in for
-// the instrumental, the way Apple Music marks one. Rich sync only: it is the one format that knows
-// where a line actually STOPS, so it is the one format that can tell a real pause from a line whose
-// end time was never written down.
+// After a rich-synced line's last fragment has been playing this long, show dots until the
+// next line starts. A long held vocal can still be playing: dots and lyrics animate together.
 private const val INTERLUDE_MIN_GAP_MS = 3_000L
 
 // Three dots, each owning an equal third of the silence: the first fills over the first third, and
@@ -232,13 +232,13 @@ private val DimRichPendingColor = Color.LightGray.copy(alpha = 0.6f)
  * translation lookup are all line INDICES, so a display-only list running alongside the real one
  * would leave four call sites quietly disagreeing about which line is which.
  */
-private data class DisplayLines(
+internal data class DisplayLines(
     val lines: List<Line>,
     val interludeIndices: Set<Int>,
 )
 
 /**
- * Inserts a dots line into every silence of at least [INTERLUDE_MIN_GAP_MS] between two lines.
+ * Inserts a dots line after a long final fragment, until the next line starts.
  *
  * The inserted line is an ordinary rich-synced [Line] carrying three dots, one timestamp each,
  * dividing the silence into equal thirds. Written as real markup rather than handled by a special
@@ -246,10 +246,9 @@ private data class DisplayLines(
  * a sung line, which is the only way its dots land on the same baseline and left edge as the words
  * above them.
  *
- * Rich sync only. It is the one format that records where a line STOPS, so it is the one format
- * that can tell a real pause from a line whose end was simply never written down.
+ * Rich sync only. The dots can overlap the preceding lyric; they do not imply that it has ended.
  */
-private fun buildDisplayLines(
+internal fun buildDisplayLines(
     lines: List<Line>?,
     syncType: String?,
 ): DisplayLines {
@@ -261,14 +260,8 @@ private fun buildDisplayLines(
     source.forEachIndexed { index, line ->
         out += line
         val nextStartMs = source.getOrNull(index + 1)?.startTimeMs?.toLongOrNull() ?: return@forEachIndexed
-        // The rule, literally: once the line's LAST WORD has been lit for INTERLUDE_MIN_GAP_MS and
-        // the next line still has not begun, the dots take over from there.
-        //
-        // Measured from where that word STARTS, not where it ends, and the dots begin three seconds
-        // later rather than at the end of the line. Both of those matter for the same reason: the
-        // dots become the sung line the moment they start, so starting them any earlier drags the
-        // sheet away from a word the listener is still watching light up. For those three seconds
-        // the last lyric stays the sung line, which is what it still is.
+        // Start the dots three seconds into the last timed fragment, without interrupting
+        // its own animation. They run until the next lyric starts, even over a sustained note.
         val lastWordStartMs =
             parseRichSyncWords(line.words, line.startTimeMs, line.endTimeMs)
                 ?.words
@@ -293,6 +286,7 @@ private fun interludeLine(
     val words =
         buildString {
             repeat(INTERLUDE_DOT_COUNT) { dot ->
+                if (dot > 0) append(' ')
                 append(richSyncTimestamp(startMs + stepMs * dot) ?: return null)
                 append(INTERLUDE_DOT)
             }
@@ -505,7 +499,7 @@ fun LyricsView(
         }
 
     val timedLineIndexes =
-        remember(displayLines) {
+        remember(displayLines, lyricsData.lyrics.syncType) {
             val timed =
                 displayLines.lines
                     .mapIndexedNotNull { index, line ->
@@ -522,7 +516,14 @@ fun LyricsView(
             // search actually reads: one distinct value cannot order anything, whatever the sheet
             // calls itself. With the list empty, currentLineIndex stays -1, and the renderer's
             // no-active-line branch dims every line uniformly and blurs none of them.
-            if (timed.distinctBy { it.startTimeMs }.size <= 1) {
+            val hasExplicitDuration = displayLines.lines.any { line ->
+                val start = line.startTimeMs.toLongOrNull()
+                val end = line.endTimeMs.toLongOrNull()
+                start != null && end != null && end > start
+            }
+            if (lyricsData.lyrics.syncType == "UNSYNCED" ||
+                (timed.distinctBy { it.startTimeMs }.size <= 1 && !hasExplicitDuration)
+            ) {
                 emptyList()
             } else {
                 timed.sortedBy { it.startTimeMs }
@@ -533,6 +534,17 @@ fun LyricsView(
         derivedStateOf {
             val now = current.current - lyricsOffsetMs
             if (now <= 0L) -1 else timedLineIndexes.activeIndexAt(now)
+        }
+    }
+
+    // Keep older lines active until their explicit end, even after a later line starts.
+    // Missing/invalid end times never invent an overlap; the primary line stays sticky.
+    val overlappingLineIndexes by remember(displayLines, lyricsData.lyrics.syncType) {
+        derivedStateOf {
+            val now = current.current - lyricsOffsetMs
+            if (now < 0L || lyricsData.lyrics.syncType != "RICH_SYNCED") emptySet() else {
+                activeRichLineIndexes(displayLines.lines, now)
+            }
         }
     }
 
@@ -559,8 +571,12 @@ fun LyricsView(
     // so a new song's first line counts as the next line rather than as a jump.
     val stagger = remember(displayLines) { LyricsStagger() }
 
-    LaunchedEffect(currentLineIndex, lyricsData.lyrics.syncType, appleStyle, stagger) {
-        if (currentLineIndex > -1 &&
+    // A synthetic dots row must not push the preceding lyric out of view. That lyric
+    // keeps its own animation while its timing is active, then stays visible as completed.
+    val heldLyricIndex = heldLyricIndexDuringInterlude(currentLineIndex, displayLines.interludeIndices)
+    val scrollLineIndex = listOfNotNull(heldLyricIndex, overlappingLineIndexes.minOrNull()).minOrNull() ?: currentLineIndex
+    LaunchedEffect(scrollLineIndex, lyricsData.lyrics.syncType, appleStyle, stagger) {
+        if (scrollLineIndex > -1 &&
             (lyricsData.lyrics.syncType == "LINE_SYNCED" || lyricsData.lyrics.syncType == "RICH_SYNCED")
         ) {
             if (appleStyle) {
@@ -570,9 +586,9 @@ fun LyricsView(
                 // lyric that wraps is one item spanning two or three rows, so the entire wrapped
                 // block hung above the sung line. Anchoring the sung line itself and backing off by
                 // one row's height is row-accurate no matter how the previous line wrapped.
-                listState.animateScrollAndAnchorItemTop(currentLineIndex, -exposedRowPx, stagger)
+                listState.animateScrollAndAnchorItemTop(scrollLineIndex, -exposedRowPx, stagger)
             } else {
-                listState.animateScrollAndCentralizeItem(currentLineIndex)
+                listState.animateScrollAndCentralizeItem(scrollLineIndex)
             }
         }
     }
@@ -613,7 +629,13 @@ fun LyricsView(
                     // Signed distance from the line being sung. The shell is the only place that
                     // knows it, and it is the ONLY extra input the Apple Music renderer needs —
                     // which is why the split lives here and not inside the line items.
-                    val distanceFromCurrent = if (currentLineIndex < 0) 0 else index - currentLineIndex
+                    val validEnd = line.endTimeMs.toLongOrNull()?.let { end ->
+                        line.startTimeMs.toLongOrNull()?.let { start -> end > start }
+                    } == true
+                    val isHeldLyric = index == heldLyricIndex
+                    val isActiveLine = isHeldLyric || index in overlappingLineIndexes ||
+                        (index == currentLineIndex && (overlappingLineIndexes.isEmpty() || !validEnd))
+                    val distanceFromCurrent = if (isActiveLine || currentLineIndex < 0) 0 else index - currentLineIndex
 
                     // Romanization is its OWN row, between the original and the translation, so the
                     // reader can follow the original script and still know how to pronounce it.
@@ -653,9 +675,10 @@ fun LyricsView(
                                         translatedWords = translatedWords,
                                         romanizedWords = romanizedWords,
                                         currentTimeMs = current.current - lyricsOffsetMs,
-                                        isCurrent = index == currentLineIndex,
+                                        isCurrent = isActiveLine,
+                                        heldAsComplete = isHeldLyric && index !in overlappingLineIndexes,
                                         customFontSize = if (appleStyle) AppleMusicLyricFontSize else null,
-                                        glow = if (appleStyle && index == currentLineIndex) AppleMusicActiveLineGlow else null,
+                                        glow = if (appleStyle && isActiveLine) AppleMusicActiveLineGlow else null,
                                         pendingColorOverride = if (appleStyle) AppleMusicPendingWordColor else null,
                                         translatedColorOverride = if (appleStyle) AppleMusicTranslatedColor else null,
                                         translatedStyleOverride =
@@ -692,7 +715,7 @@ fun LyricsView(
                                         // be here too: [allLinesCurrent] already lifts this line's
                                         // opacity to full through appleMusicLyricFocus, so without it
                                         // the line would come out fully opaque in grey ink.
-                                        isCurrent = index == currentLineIndex || allLinesCurrent,
+                                        isCurrent = isActiveLine || allLinesCurrent,
                                         romanizedWords = romanizedWords,
                                     )
                                 } else {
@@ -701,7 +724,7 @@ fun LyricsView(
                                         originalWords = words,
                                         translatedWords = translatedWords,
                                         isBold = index <= currentLineIndex,
-                                        isCurrent = index == currentLineIndex,
+                                        isCurrent = isActiveLine,
                                         romanizedWords = romanizedWords,
                                         modifier =
                                             Modifier
@@ -945,6 +968,7 @@ fun RichSyncLyricsLineItem(
     romanizedWords: String? = null,
     currentTimeMs: Long,
     isCurrent: Boolean,
+    heldAsComplete: Boolean = false,
     customFontSize: TextUnit? = null,
     customPadding: Dp = 12.dp,
     // Null for the Classic renderer, so nothing about it changes. The Apple Music style passes a
@@ -967,16 +991,17 @@ fun RichSyncLyricsLineItem(
     modifier: Modifier = Modifier,
 ) {
     val playhead = rememberSmoothPlayhead(currentTimeMs, enabled = isCurrent)
-    val originalWords = remember(parsedLine.words) { parsedLine.words.joinToString(" ") { it.text } }
+    val originalWords = remember(parsedLine.words) { parsedLine.words.richSyncText() }
     val lineDirection = rememberLyricLayoutDirection(originalWords)
 
     // Remembered on the LINE rather than on the clock. The previous `remember(currentTimeMs, …)`
     // rebuilt this derived state on every tick, which gave away the one thing derivedStateOf is
     // for: it notifies only when the RESULT changes. Keyed this way, the playhead can move sixty
     // times a second inside it while this composable recomposes only when the sung word changes.
-    val currentWordIndex by remember(parsedLine.words, isCurrent) {
+    val currentWordIndex by remember(parsedLine.words, isCurrent, heldAsComplete) {
         derivedStateOf {
             if (!isCurrent) return@derivedStateOf -1
+            if (heldAsComplete) return@derivedStateOf parsedLine.words.size
             parsedLine.words.indexOfLast { it.startTimeMs <= playhead.value }
         }
     }
@@ -994,39 +1019,51 @@ fun RichSyncLyricsLineItem(
                 verticalArrangement =
                     if (wrappedLineSpacing > 0.dp) Arrangement.spacedBy(wrappedLineSpacing) else Arrangement.Center,
             ) {
-                parsedLine.words.forEachIndexed { index, wordTiming ->
-                    // Calculate word end time (start time of next word or line end time)
-                    // If last word and lineEndTimeMs is invalid (Long.MAX_VALUE), estimate based on previous word duration
-                    val wordEndTimeMs =
-                        if (index < parsedLine.words.size - 1) {
-                            parsedLine.words[index + 1].startTimeMs
-                        } else if (parsedLine.lineEndTimeMs == Long.MAX_VALUE || parsedLine.lineEndTimeMs <= wordTiming.startTimeMs) {
-                            // Estimate: use previous word duration or default 500ms
-                            if (index > 0 && parsedLine.words[index - 1].startTimeMs < wordTiming.startTimeMs) {
-                                val prevWordDuration = wordTiming.startTimeMs - parsedLine.words[index - 1].startTimeMs
-                                wordTiming.startTimeMs + prevWordDuration
-                            } else {
-                                wordTiming.startTimeMs + 500L // Default 500ms if no reference
-                            }
-                        } else {
-                            parsedLine.lineEndTimeMs
+                val groups = remember(parsedLine.words) {
+                    val result = mutableListOf<MutableList<IndexedValue<WordTiming>>>()
+                    parsedLine.words.forEachIndexed { index, word ->
+                        if (result.isEmpty() || word.spaceBefore) result.add(mutableListOf())
+                        result.last().add(IndexedValue(index, word))
+                    }
+                    result
+                }
+                groups.forEach { group ->
+                    Row {
+                        group.forEach { (index, wordTiming) ->
+                            // Calculate word end time (start time of next word or line end time)
+                            // If last word and lineEndTimeMs is invalid (Long.MAX_VALUE), estimate based on previous word duration
+                            val wordEndTimeMs =
+                                if (index < parsedLine.words.size - 1) {
+                                    parsedLine.words[index + 1].startTimeMs
+                                } else if (parsedLine.lineEndTimeMs == Long.MAX_VALUE || parsedLine.lineEndTimeMs <= wordTiming.startTimeMs) {
+                                    // Estimate: use previous word duration or default 500ms
+                                    if (index > 0 && parsedLine.words[index - 1].startTimeMs < wordTiming.startTimeMs) {
+                                        val prevWordDuration = wordTiming.startTimeMs - parsedLine.words[index - 1].startTimeMs
+                                        wordTiming.startTimeMs + prevWordDuration
+                                    } else {
+                                        wordTiming.startTimeMs + 500L // Default 500ms if no reference
+                                    }
+                                } else {
+                                    parsedLine.lineEndTimeMs
+                                }
+                            AnimatedWord(
+                                word = wordTiming.text,
+                                lineDirection = lineDirection,
+                                wordIndex = index,
+                                wordStartTimeMs = wordTiming.startTimeMs,
+                                wordEndTimeMs = wordEndTimeMs,
+                                currentTimeMs = currentTimeMs,
+                                playheadMs = playhead,
+                                isActive = isCurrent && index == currentWordIndex,
+                                isPast = isCurrent && index < currentWordIndex,
+                                isCurrent = isCurrent,
+                                customFontSize = customFontSize,
+                                glow = glow,
+                                isLastWord = index == parsedLine.words.lastIndex,
+                                pendingColorOverride = pendingColorOverride,
+                            )
                         }
-                    AnimatedWord(
-                        word = wordTiming.text,
-                        lineDirection = lineDirection,
-                        wordIndex = index,
-                        wordStartTimeMs = wordTiming.startTimeMs,
-                        wordEndTimeMs = wordEndTimeMs,
-                        currentTimeMs = currentTimeMs,
-                        playheadMs = playhead,
-                        isActive = isCurrent && index == currentWordIndex,
-                        isPast = isCurrent && index < currentWordIndex,
-                        isCurrent = isCurrent,
-                        customFontSize = customFontSize,
-                        glow = glow,
-                        isLastWord = index == parsedLine.words.lastIndex,
-                        pendingColorOverride = pendingColorOverride,
-                    )
+                    }
                 }
             }
         }

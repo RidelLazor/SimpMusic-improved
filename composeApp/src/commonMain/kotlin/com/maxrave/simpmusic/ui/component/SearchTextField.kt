@@ -11,11 +11,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.typo
+import org.jetbrains.compose.resources.stringResource
+import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.clear_search
 
 /** A one-line search field: a search icon, the query, and an X that clears it once something is typed. */
 @Composable
@@ -30,7 +35,7 @@ fun SearchTextField(
     TextField(
         value = query,
         onValueChange = onQueryChange,
-        modifier = modifier,
+        modifier = modifier.semantics { contentDescription = placeholder },
         singleLine = true,
         shape = shape,
         textStyle = typo().labelMedium.copy(color = MaterialTheme.colorScheme.onSurface),
@@ -40,7 +45,7 @@ fun SearchTextField(
             if (query.isNotEmpty()) {
                 {
                     IconButton(onClick = { onQueryChange("") }) {
-                        Icon(SimpIcons.Close, contentDescription = null)
+                        Icon(SimpIcons.Close, contentDescription = stringResource(Res.string.clear_search))
                     }
                 }
             } else {

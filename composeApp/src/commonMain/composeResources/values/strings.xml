@@ -7,6 +7,9 @@
     <string name="year_and_category">%1$s • %2$s</string>
     <string name="album_length">%1$s tracks  %2$s</string>
     <string name="view_count">%1$s views</string>
+    <string name="clear_search">Clear search</string>
+    <string name="close_search_panel">Close search panel</string>
+    <string name="edit_search_suggestion">Edit suggestion: %1$s</string>
     <string name="clear_search_history">Clear search history</string>
     <string name="liked">Liked</string>
     <string name="liked_songs">Liked songs</string>

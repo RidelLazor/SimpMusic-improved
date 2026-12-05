@@ -1,0 +1,83 @@
+name: Build Android and desktop
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android FOSS debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: '21'
+          cache: gradle
+      - name: Generate dependency licenses
+        run: ./gradlew exportLibraryDefinitions -PisFullBuild=false --no-configuration-cache
+      - name: Assemble debug APK
+        run: ./gradlew :androidApp:assembleDebug -PisFullBuild=false --no-configuration-cache
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-foss-debug-apk
+          path: androidApp/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  lyrics-tests:
+    name: Lyrics regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: '21'
+          cache: gradle
+      - name: Run JVM tests
+        run: ./gradlew :lyricsService:jvmTest :composeApp:jvmTest -PisFullBuild=false --no-configuration-cache
+
+  desktop:
+    name: Desktop ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            os: ubuntu-22.04
+          - platform: windows-x64
+            os: windows-2025
+          - platform: macos-arm64
+            os: macos-15
+          - platform: macos-x64
+            os: macos-15-intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: '21'
+          cache: gradle
+      - name: Generate dependency licenses
+        run: ./gradlew exportLibraryDefinitions -PisFullBuild=false --no-configuration-cache
+      - name: Stage libmpv and create desktop app
+        run: ./gradlew :composeApp:mpvSetupAll :desktopApp:createDistributable -PisFullBuild=false --no-configuration-cache
+      - name: Archive app preserving executable permissions
+        run: tar -czf desktop-${{ matrix.platform }}.tar.gz -C desktopApp/build/compose/binaries/main/app .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: desktop-${{ matrix.platform }}.tar.gz
+          if-no-files-found: error

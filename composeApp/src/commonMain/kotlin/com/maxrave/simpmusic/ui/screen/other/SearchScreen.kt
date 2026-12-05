@@ -77,6 +77,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -164,6 +166,9 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.albums
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.clear_search_history
+import simpmusic.composeapp.generated.resources.clear_search
+import simpmusic.composeapp.generated.resources.close_search_panel
+import simpmusic.composeapp.generated.resources.edit_search_suggestion
 import simpmusic.composeapp.generated.resources.error_occurred
 import simpmusic.composeapp.generated.resources.everything_you_need
 import simpmusic.composeapp.generated.resources.in_search
@@ -250,7 +255,7 @@ fun SearchScreen(
 
     // Animated Placeholder
     val placeholderTexts =
-        remember {
+        remember(searchForString, songString, artistString, albumString, playlistString, videoString, podcastString) {
             listOf(
                 "$searchForString $songString...",
                 "$searchForString $artistString...",
@@ -521,7 +526,7 @@ fun SearchScreen(
                                 ) {
                                     Icon(
                                         imageVector = SimpIcons.ArrowOutward,
-                                        contentDescription = "Search suggestion",
+                                        contentDescription = stringResource(Res.string.edit_search_suggestion, suggestion),
                                         modifier = Modifier.size(24.dp),
                                     )
                                 }
@@ -599,7 +604,7 @@ fun SearchScreen(
                                 ) {
                                     Icon(
                                         imageVector = SimpIcons.History,
-                                        contentDescription = "Search history",
+                                        contentDescription = null,
                                         modifier = Modifier.size(24.dp),
                                     )
                                     Spacer(modifier = Modifier.padding(horizontal = 12.dp))
@@ -616,7 +621,7 @@ fun SearchScreen(
                                     ) {
                                         Icon(
                                             imageVector = SimpIcons.ArrowOutward,
-                                            contentDescription = "Search suggestion",
+                                            contentDescription = stringResource(Res.string.edit_search_suggestion, historyItem),
                                             modifier = Modifier.size(24.dp),
                                         )
                                     }
@@ -1081,10 +1086,12 @@ fun SearchScreen(
                 windowInsets = WindowInsets(0),
             )
         }
-        // Search Bar with Animated Placeholder
+        // Keep a stable accessible name even as the visual placeholder animates.
+        val searchFieldLabel = stringResource(Res.string.search_for_songs_artists_albums_playlists_and_more)
         SearchBar(
             inputField = {
                 SearchBarDefaults.InputField(
+                    modifier = Modifier.semantics { contentDescription = searchFieldLabel },
                     query = searchText,
                     onQueryChange = { newText ->
                         searchText = newText
@@ -1156,13 +1163,13 @@ fun SearchScreen(
                                     ) {
                                         Icon(
                                             imageVector = SimpIcons.ArrowBackIosNew,
-                                            contentDescription = "Back",
+                                            contentDescription = stringResource(Res.string.close_search_panel),
                                         )
                                     }
                                 } else {
                                     Icon(
                                         imageVector = SimpIcons.Search,
-                                        contentDescription = "Search",
+                                        contentDescription = null,
                                     )
                                 }
                             }
@@ -1180,7 +1187,7 @@ fun SearchScreen(
                             ) {
                                 Icon(
                                     imageVector = SimpIcons.Close,
-                                    contentDescription = "Clear search",
+                                    contentDescription = stringResource(Res.string.clear_search),
                                 )
                             }
                         } else if (getPlatform() == Platform.Android) {

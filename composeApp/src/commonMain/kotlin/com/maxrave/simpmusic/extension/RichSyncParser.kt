@@ -8,6 +8,7 @@ import com.maxrave.domain.extension.decodeHtmlEntities
 data class WordTiming(
     val text: String,
     val startTimeMs: Long,
+    val spaceBefore: Boolean = true,
 )
 
 /**
@@ -52,6 +53,7 @@ fun parseRichSyncWords(
     // Find all timestamp matches with their positions
     val timestamps = timestampRegex.findAll(words).toList()
 
+    var previousEndedWithSpace = false
     timestamps.forEachIndexed { index, match ->
         val (minutes, seconds, fraction) = match.destructured
 
@@ -73,13 +75,22 @@ fun parseRichSyncWords(
                 words.length
             }
 
-        // Get the text between timestamps and trim it
-        val textBetween = words.substring(startPos, endPos).trim()
-
-        // Only add if there's actual text (not just whitespace or empty)
-        if (textBetween.isNotBlank()) {
-            wordTimings.add(WordTiming(text = decodeHtmlEntities(textBetween), startTimeMs = timeMs))
+        // Both leading and trailing whitespace carry the word boundary. A timestamp
+        // alone does not: it may mark the next syllable of the same word.
+        val fragment = decodeHtmlEntities(words.substring(startPos, endPos))
+        val text = fragment.trim()
+        if (text.isNotEmpty()) {
+            wordTimings.add(
+                WordTiming(
+                    text = text,
+                    startTimeMs = timeMs,
+                    spaceBefore = wordTimings.isNotEmpty() &&
+                        (previousEndedWithSpace || fragment.first().isWhitespace()),
+                ),
+            )
         }
+        if (fragment.isNotEmpty()) previousEndedWithSpace = fragment.last().isWhitespace()
+
     }
 
     // If no valid words were parsed, return null (fallback to LINE_SYNCED)
@@ -99,4 +110,11 @@ fun parseRichSyncWords(
         lineStartTimeMs = lineStart,
         lineEndTimeMs = lineEnd,
     )
+}
+/** Reconstruct the source text without introducing spaces between timed syllables. */
+fun List<WordTiming>.richSyncText(): String = buildString {
+    this@richSyncText.forEachIndexed { index, word ->
+        if (index > 0 && word.spaceBefore) append(' ')
+        append(word.text)
+    }
 }

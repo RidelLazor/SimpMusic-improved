@@ -7,6 +7,9 @@
     <string name="year_and_category">%1$s • %2$s</string>
     <string name="album_length">%1$s trek  %2$s</string>
     <string name="view_count">%1$s dilihat</string>
+    <string name="clear_search">Hapus pencarian</string>
+    <string name="close_search_panel">Tutup panel pencarian</string>
+    <string name="edit_search_suggestion">Edit saran: %1$s</string>
     <string name="clear_search_history">Hapus riwayat pencarian</string>
     <string name="liked">Disukai</string>
     <string name="like">Suka</string>
