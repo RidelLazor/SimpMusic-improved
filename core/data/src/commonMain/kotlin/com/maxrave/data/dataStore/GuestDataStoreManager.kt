@@ -14,6 +14,10 @@ internal class GuestDataStoreManager(private val backing: DataStoreManager) : Da
     override val spdc: Flow<String> = flowOf("")
     override val spotifyPersonalToken: Flow<String> = flowOf("")
     override val spotifyPersonalTokenExpires: Flow<Long> = flowOf(0L)
+    // CommonRepository normally resets the personal-token cache at startup; keep existing
+    // account data untouched in guest mode, as well as inaccessible to the player.
+    override suspend fun setSpotifyPersonalToken(token: String) = Unit
+    override suspend fun setSpotifyPersonalTokenExpires(expires: Long) = Unit
     override val spotifyLyrics: Flow<String> = flowOf(DataStoreManager.FALSE)
     override val spotifyCanvas: Flow<String> = flowOf(DataStoreManager.FALSE)
     override val sendBackToGoogle: Flow<String> = flowOf(DataStoreManager.FALSE)
