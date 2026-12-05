@@ -104,7 +104,7 @@ android {
         }
         debug {
             isMinifyEnabled = false
-            applicationIdSuffix = ".dev"
+            applicationIdSuffix = ".defaultlyricstest"
             versionNameSuffix = "-dev"
         }
     }
