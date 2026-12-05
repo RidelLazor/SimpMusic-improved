@@ -1751,15 +1751,25 @@ class SharedViewModel(
                     LyricsProvider.SIMPMUSIC,
                 )
                 // Some older SimpMusic rich-sync copies inserted spaces between syllables.
-                // Compare against BetterLyrics only for the selected default provider. Keep the
-                // already-displayed SimpMusic data if the reference fails or differs in any fragment.
+                // First compare timed BetterLyrics fragments. If that reference is unavailable or
+                // mismatched, use LRCLIB only as a strictly matched word-boundary guide; never import
+                // its timestamps. Keep the original unchanged when the evidence is ambiguous.
                 val repaired =
                     if (data.syncType == "RICH_SYNCED" && dataStoreManager.lyricsProvider.first() == DataStoreManager.SIMPMUSIC) {
-                        withTimeoutOrNull(8_000L) {
+                        val better = withTimeoutOrNull(8_000L) {
                             val result = lyricsCanvasRepository.getBetterLyrics(artist.orEmpty(), song.title, duration).firstOrNull()
                             val reference = result?.data
                             if (result is Resource.Success && reference != null && !reference.isDeleted(videoId, LyricsProvider.BETTER_LYRICS)) {
                                 reconcileSimpMusicRichSync(data, reference)
+                            } else {
+                                null
+                            }
+                        }
+                        better ?: withTimeoutOrNull(8_000L) {
+                            val result = lyricsCanvasRepository.getLrclibLyricsData(artist.orEmpty(), song.title, duration).firstOrNull()
+                            val reference = result?.data
+                            if (result is Resource.Success && reference != null && !reference.isDeleted(videoId, LyricsProvider.LRCLIB)) {
+                                restoreRichSyncWordBoundaries(data, reference)
                             } else {
                                 null
                             }

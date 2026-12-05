@@ -45,4 +45,38 @@ class RichSyncReconciliationTest {
         val near = better.copy(lines = listOf(line("9306", better.lines!!.first().words.replace("00:09.44", "00:09.45"))))
         assertNotNull(reconcileSimpMusicRichSync(original, near))
     }
+
+    @Test fun repairsKangenSpacingWithoutChangingFragmentTimesOrText() {
+        val bad = original.copy(lines = listOf(
+            line("15253", "<00:15.25>Ku <00:15.52>teri <00:15.72>ma <00:16.17>su <00:16.58>rat <00:16.85>mu, <00:17.73>telah <00:17.95>ku <00:18.36>ba <00:18.66>ca, <00:19.56>dan <00:19.76>a <00:20.16>ku <00:20.41>me <00:20.86>nger <00:21.33>ti"),
+            line("22429", "<00:22.42>Be <00:22.68>ta <00:22.90>pa <00:23.11>me <00:23.34>rin <00:23.78>du <00:24.04>nya <00:25.14>di <00:25.59>ri <00:25.79>mu"),
+        ))
+        val reference = better.copy(syncType = "LINE_SYNCED", lines = listOf(
+            line("53780", "Kuterima suratmu, telah kubaca dan aku mengerti"),
+            line("61550", "Betapa merindunya dirimu"),
+        ))
+        val result = assertNotNull(restoreRichSyncWordBoundaries(bad, reference))
+        assertEquals("<00:15.25>Ku<00:15.52>teri<00:15.72>ma <00:16.17>su<00:16.58>rat<00:16.85>mu, <00:17.73>telah <00:17.95>ku<00:18.36>ba<00:18.66>ca, <00:19.56>dan <00:19.76>a<00:20.16>ku <00:20.41>me<00:20.86>nger<00:21.33>ti", result.lines!![0].words)
+        assertEquals("<00:22.42>Be<00:22.68>ta<00:22.90>pa <00:23.11>me<00:23.34>rin<00:23.78>du<00:24.04>nya <00:25.14>di<00:25.59>ri<00:25.79>mu", result.lines!![1].words)
+        assertEquals(bad.lines!!.map { it.startTimeMs }, result.lines!!.map { it.startTimeMs })
+        assertEquals(bad.id, result.id)
+        assertEquals(bad.simpMusicLyrics, result.simpMusicLyrics)
+    }
+
+    @Test fun boundaryRepairRejectsMismatchesAndAmbiguity() {
+        val first = line("1000", "<00:01.00>sun <00:01.20>set <00:01.40>near <00:01.60>the <00:01.80>river")
+        val second = line("2000", "<00:02.00>silver <00:02.20>lights <00:02.40>fill <00:02.60>the <00:02.80>sky")
+        val bad = original.copy(lines = listOf(first, second))
+        val reference = better.copy(syncType = "LINE_SYNCED", lines = listOf(
+            line("3000", "sunset near the river"), line("4000", "silver lights fill the sky"),
+        ))
+        assertNotNull(restoreRichSyncWordBoundaries(bad, reference))
+        assertNull(restoreRichSyncWordBoundaries(bad, reference.copy(lines = reference.lines!!.take(1))))
+        val ambiguous = reference.copy(lines = reference.lines!! + line("5000", "sun set near the river"))
+        assertNull(restoreRichSyncWordBoundaries(bad, ambiguous))
+        val mismatch = reference.copy(lines = reference.lines!!.map { it.copy(words = "not the same lyric") })
+        assertNull(restoreRichSyncWordBoundaries(bad, mismatch))
+        val splitInsideFragment = reference.copy(lines = listOf(line("0", "sunset near the ri ver"), reference.lines!![1]))
+        assertNull(restoreRichSyncWordBoundaries(bad, splitInsideFragment))
+    }
 }
