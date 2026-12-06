@@ -81,12 +81,14 @@ import androidx.navigation.NavController
 import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.simpmusic.extension.LyricsStagger
 import com.maxrave.simpmusic.extension.ParsedRichSyncLine
-import com.maxrave.simpmusic.extension.WordTiming
 import com.maxrave.simpmusic.extension.animateScrollAndAnchorItemTop
 import com.maxrave.simpmusic.extension.animateScrollAndCentralizeItem
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.parseRichSyncWords
 import com.maxrave.simpmusic.extension.richSyncText
+import com.maxrave.simpmusic.extension.richSyncDisplayGroups
+import com.maxrave.simpmusic.extension.richSyncPieceProgress
+import com.maxrave.simpmusic.extension.RichSyncDisplayPiece
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.NowPlayingScreenData
 import com.maxrave.simpmusic.viewModel.SharedViewModel
@@ -1087,17 +1089,14 @@ fun RichSyncLyricsLineItem(
                 verticalArrangement =
                     if (wrappedLineSpacing > 0.dp) Arrangement.spacedBy(wrappedLineSpacing) else Arrangement.Center,
             ) {
-                val groups = remember(parsedLine.words) {
-                    val result = mutableListOf<MutableList<IndexedValue<WordTiming>>>()
-                    parsedLine.words.forEachIndexed { index, word ->
-                        if (result.isEmpty() || word.spaceBefore) result.add(mutableListOf())
-                        result.last().add(IndexedValue(index, word))
-                    }
-                    result
-                }
+                // A provider may timestamp an entire phrase as ONE fragment. Split only for
+                // layout at real spaces, while every piece retains that fragment's one timing.
+                val groups = remember(parsedLine.words) { richSyncDisplayGroups(parsedLine.words) }
                 groups.forEach { group ->
                     Row {
-                        group.forEach { (index, wordTiming) ->
+                        group.forEach { piece ->
+                            val index = piece.timingIndex
+                            val wordTiming = parsedLine.words[index]
                             // Calculate word end time (start time of next word or line end time)
                             // If last word and lineEndTimeMs is invalid (Long.MAX_VALUE), estimate based on previous word duration
                             val wordEndTimeMs =
@@ -1115,9 +1114,9 @@ fun RichSyncLyricsLineItem(
                                     parsedLine.lineEndTimeMs
                                 }
                             AnimatedWord(
-                                word = wordTiming.text,
+                                word = piece.text,
+                                piece = piece,
                                 lineDirection = lineDirection,
-                                wordIndex = index,
                                 wordStartTimeMs = wordTiming.startTimeMs,
                                 wordEndTimeMs = wordEndTimeMs,
                                 currentTimeMs = currentTimeMs,
@@ -1164,8 +1163,8 @@ fun RichSyncLyricsLineItem(
 @Composable
 private fun AnimatedWord(
     word: String,
+    piece: RichSyncDisplayPiece,
     lineDirection: LayoutDirection,
-    wordIndex: Int,
     wordStartTimeMs: Long,
     wordEndTimeMs: Long,
     currentTimeMs: Long,
@@ -1325,22 +1324,23 @@ private fun AnimatedWord(
             ShapedLyricsWord(
                 word = word,
                 style = style,
-                progress = wordProgress,
+                progress = richSyncPieceProgress(wordProgress, piece),
                 isRtl = wordDirection == TextDirection.Rtl,
                 restingColor = pendingColorOverride ?: DimRichPendingColor,
                 glow = heldGlow ?: glow?.copy(blurRadius = SUNG_BASE_GLOW_EM * fontPx),
-                flare = flareGate,
+                flare = if (wordProgress * piece.sourceLength >= piece.startOffset &&
+                    wordProgress * piece.sourceLength <= piece.startOffset + piece.text.length) flareGate else 0f,
                 fontPx = fontPx,
             )
         } else {
             val chars = word.toCharArray()
-            val charCount = chars.size.coerceAtLeast(1)
+            val sourceCharCount = piece.sourceLength.coerceAtLeast(1)
             // A Latin word keeps its character order even inside an RTL line.
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row {
                     chars.forEachIndexed { charIndex, ch ->
-                        val charFrom = charIndex.toFloat() / charCount
-                        val charTo = (charIndex + 1).toFloat() / charCount
+                        val charFrom = (piece.startOffset + charIndex).toFloat() / sourceCharCount
+                        val charTo = (piece.startOffset + charIndex + 1).toFloat() / sourceCharCount
                         val charProgress = ((wordProgress - charFrom) / (charTo - charFrom)).coerceIn(0f, 1f)
                         val charPast = wordProgress >= charTo
                         val charActive = isActive && wordProgress >= charFrom && wordProgress < charTo
@@ -1349,7 +1349,7 @@ private fun AnimatedWord(
                         // next one, which read as flicker. Fading by distance lets the brightness hand over
                         // between neighbours, so one travelling point of light moves across the word.
                         val charCenter = (charFrom + charTo) / 2f
-                        val reach = (FLARE_REACH_CHARS / charCount).coerceAtLeast(0.0001f)
+                        val reach = (FLARE_REACH_CHARS / sourceCharCount).coerceAtLeast(0.0001f)
                         val charFlare =
                             if (flareGate <= 0f || glow == null) {
                                 0f
@@ -1359,7 +1359,7 @@ private fun AnimatedWord(
                                 val delta = wordProgress - charCenter
                                 val shape =
                                     if (delta > 0f) {
-                                        exp(-delta / (FLARE_TAIL_CHARS / charCount))
+                                        exp(-delta / (FLARE_TAIL_CHARS / sourceCharCount))
                                     } else {
                                         (1f - abs(delta) / reach).coerceIn(0f, 1f)
                                     }

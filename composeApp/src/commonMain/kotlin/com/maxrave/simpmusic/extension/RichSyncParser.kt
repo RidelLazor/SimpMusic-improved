@@ -118,3 +118,46 @@ fun List<WordTiming>.richSyncText(): String = buildString {
         append(word.text)
     }
 }
+
+/**
+ * A drawable piece of a timed fragment. Offsets are UTF-16 indices in the original fragment;
+ * they let the renderer continue the *same* wipe across whitespace-induced line wraps.
+ */
+internal data class RichSyncDisplayPiece(
+    val timingIndex: Int,
+    val text: String,
+    val startOffset: Int,
+    val sourceLength: Int,
+)
+
+/**
+ * Build wrap opportunities at actual spaces, including spaces *inside* a timestamped fragment.
+ * Adjacent timed syllables without a space stay in the same unbreakable word group. No timing data
+ * is changed or invented: pieces keep their source timing index and original character offsets.
+ */
+internal fun richSyncDisplayGroups(words: List<WordTiming>): List<List<RichSyncDisplayPiece>> {
+    val groups = mutableListOf<MutableList<RichSyncDisplayPiece>>()
+    words.forEachIndexed { timingIndex, word ->
+        var position = 0
+        var hasPiece = false
+        while (position < word.text.length) {
+            var skippedSpace = false
+            while (position < word.text.length && word.text[position].isWhitespace()) {
+                skippedSpace = true
+                position++
+            }
+            if (position == word.text.length) break
+            val start = position
+            while (position < word.text.length && !word.text[position].isWhitespace()) position++
+            val breakBefore = skippedSpace || (hasPiece || word.spaceBefore)
+            if (groups.isEmpty() || breakBefore) groups.add(mutableListOf())
+            groups.last().add(RichSyncDisplayPiece(timingIndex, word.text.substring(start, position), start, word.text.length))
+            hasPiece = true
+        }
+    }
+    return groups
+}
+
+/** Fraction of the original timed fragment's wipe that has reached this display piece. */
+internal fun richSyncPieceProgress(progress: Float, piece: RichSyncDisplayPiece): Float =
+    ((progress.coerceIn(0f, 1f) * piece.sourceLength - piece.startOffset) / piece.text.length).coerceIn(0f, 1f)
