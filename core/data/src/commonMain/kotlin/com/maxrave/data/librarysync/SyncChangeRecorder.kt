@@ -4,7 +4,6 @@ import com.maxrave.data.db.SyncDao
 import com.maxrave.domain.data.entities.sync.SyncChangeEntity
 import com.maxrave.logger.Logger
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
 
 private const val TAG = "LibrarySync"
 
@@ -21,8 +20,8 @@ internal class SyncChangeRecorder(
     private val dao: SyncDao,
     private val prefs: SyncPrefs,
 ) {
-    /** Whether a change made now would be recorded. Cheap; lets callers skip reads they only need for sync. */
-    suspend fun active(): Boolean = currentCoroutineContext()[SyncApplyingKey] == null && prefs.current().paired
+    /** Library sync is removed in PoleMusic; never accumulate outbox data for an old pairing. */
+    suspend fun active(): Boolean = false
 
     suspend fun flag(
         kind: String,

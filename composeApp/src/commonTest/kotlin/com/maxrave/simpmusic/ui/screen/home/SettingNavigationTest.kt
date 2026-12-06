@@ -22,4 +22,11 @@ class SettingNavigationTest {
         assertEquals(4, sections.indexOf("lyrics"))
         assertEquals(8, sections.indexOf("backup"))
     }
+    @Test fun pinnedToolbarAppearsAfterOriginalHasScrolledAway() {
+        assertFalse(shouldPinSettingsToolbar(0, 0, 56))
+        assertFalse(shouldPinSettingsToolbar(0, 55, 56))
+        assertEquals(true, shouldPinSettingsToolbar(0, 56, 56))
+        assertEquals(true, shouldPinSettingsToolbar(1, 0, 56))
+        assertFalse(shouldPinSettingsToolbar(0, 20, 0))
+    }
 }

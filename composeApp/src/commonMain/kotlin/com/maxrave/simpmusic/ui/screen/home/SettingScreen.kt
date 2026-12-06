@@ -107,7 +107,6 @@ import com.maxrave.common.VIDEO_QUALITY
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
 import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
-import com.maxrave.domain.data.model.librarysync.LibrarySyncProblem
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.repository.ImportProgress
@@ -118,10 +117,8 @@ import com.maxrave.simpmusic.expect.AppIconStyle
 import com.maxrave.simpmusic.expect.currentAppIcon
 import com.maxrave.simpmusic.expect.setAppIcon
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
-import com.maxrave.simpmusic.expect.ui.LibrarySyncDialog
 import com.maxrave.simpmusic.expect.ui.LoginSyncDialog
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
-import com.maxrave.simpmusic.expect.ui.syncedAgo
 import com.maxrave.simpmusic.expect.ui.filePickerResult
 import com.maxrave.simpmusic.expect.ui.fileSaverResult
 import com.maxrave.simpmusic.expect.ui.isLyricsBlurSupported
@@ -365,13 +362,6 @@ import simpmusic.composeapp.generated.resources.log_out_from_spotify
 import simpmusic.composeapp.generated.resources.log_out_warning
 import simpmusic.composeapp.generated.resources.logged_in
 import simpmusic.composeapp.generated.resources.logged_in_as
-import simpmusic.composeapp.generated.resources.library_sync_not_paired_android
-import simpmusic.composeapp.generated.resources.library_sync_not_paired_desktop
-import simpmusic.composeapp.generated.resources.library_sync_peer_not_synced
-import simpmusic.composeapp.generated.resources.library_sync_peer_synced
-import simpmusic.composeapp.generated.resources.library_sync_send_logins_paired
-import simpmusic.composeapp.generated.resources.library_sync_title
-import simpmusic.composeapp.generated.resources.library_sync_windows_public
 import simpmusic.composeapp.generated.resources.login_sync_android_description
 import simpmusic.composeapp.generated.resources.login_sync_android_title
 import simpmusic.composeapp.generated.resources.login_sync_desktop_description
@@ -578,7 +568,6 @@ fun SettingScreen(
 
     val language by viewModel.language.collectAsStateWithLifecycle()
     val location by viewModel.location.collectAsStateWithLifecycle()
-    val librarySyncState by viewModel.librarySyncState.collectAsStateWithLifecycle()
     val quality by viewModel.quality.collectAsStateWithLifecycle()
     val downloadQuality by viewModel.downloadQuality.collectAsStateWithLifecycle()
     val autoDownloadLikedSongs by viewModel.autoDownloadLikedSongs.collectAsStateWithLifecycle()
@@ -703,9 +692,6 @@ fun SettingScreen(
         }
     }
     var showAiModelPicker by rememberSaveable { mutableStateOf(false) }
-    var showLibrarySyncDialog by rememberSaveable {
-        mutableStateOf(false)
-    }
     var showThirdPartyLibraries by rememberSaveable {
         mutableStateOf(false)
     }
@@ -723,14 +709,15 @@ fun SettingScreen(
     val settingsFocusManager = LocalFocusManager.current
     val shortcutScrollOffset = with(LocalDensity.current) { -72.dp.roundToPx() }
     val sectionKeys = remember { settingSectionKeys(getPlatform() == Platform.Android) }
-    // The toolbar is part of the list and scrolls away with it; a pinned, frosted copy takes over
-    // once the Devices group has gone under it — Playlist's and Artist's way. The group's height
-    // (top padding, header, card) is the scroll that carries it fully under the bar.
-    var devicesGroupHeightPx by remember { mutableIntStateOf(0) }
+    // The in-list toolbar scrolls away before the pinned copy appears.
+    var settingsToolbarHeightPx by remember { mutableIntStateOf(0) }
     val showPinnedBar by remember {
         derivedStateOf {
-            settingListState.firstVisibleItemIndex > 0 ||
-                settingListState.firstVisibleItemScrollOffset > devicesGroupHeightPx
+            shouldPinSettingsToolbar(
+                settingListState.firstVisibleItemIndex,
+                settingListState.firstVisibleItemScrollOffset,
+                settingsToolbarHeightPx,
+            )
         }
     }
     // The list's side margin, which the in-list toolbar stretches back across.
@@ -773,7 +760,7 @@ fun SettingScreen(
                         onBack = { navController.navigateUp() },
                         windowInsets = WindowInsets(0),
                         modifier =
-                            Modifier.layout { measurable, constraints ->
+                            Modifier.onSizeChanged { settingsToolbarHeightPx = it.height }.layout { measurable, constraints ->
                                 val bleed = listSidePadding.roundToPx()
                                 val width = constraints.maxWidth + 2 * bleed
                                 val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
@@ -818,40 +805,6 @@ fun SettingScreen(
                                 label = { Text(label, style = typo().bodySmall, maxLines = 1) },
                             )
                         }
-                    }
-                    // Above every section, and inside item 0 rather than an item of its own, for the
-                    // glow reason above.
-                    SettingGroup(
-                        title = stringResource(Res.string.library_sync_title),
-                        modifier = Modifier.onSizeChanged { devicesGroupHeightPx = it.height },
-                    ) {
-                        val syncPeer = librarySyncState.peers.firstOrNull()
-                        SettingItem(
-                            title = stringResource(Res.string.library_sync_title),
-                            subtitle =
-                                when {
-                                    librarySyncState.problem == LibrarySyncProblem.WINDOWS_PUBLIC_NETWORK -> {
-                                        stringResource(Res.string.library_sync_windows_public)
-                                    }
-
-                                    syncPeer == null -> {
-                                        stringResource(
-                                            if (getPlatform() == Platform.Android) {
-                                                Res.string.library_sync_not_paired_android
-                                            } else {
-                                                Res.string.library_sync_not_paired_desktop
-                                            },
-                                        )
-                                    }
-
-                                    else -> {
-                                        val names = librarySyncState.peers.joinToString { it.name }
-                                        librarySyncState.lastSyncAt?.let { stringResource(Res.string.library_sync_peer_synced, names, syncedAgo(it)) }
-                                            ?: stringResource(Res.string.library_sync_peer_not_synced, names)
-                                    }
-                                },
-                            onClick = { showLibrarySyncDialog = true },
-                        )
                     }
                     SettingGroup(title = stringResource(Res.string.user_interface)) {
                         val themeModeLabels =
@@ -1869,11 +1822,7 @@ fun SettingScreen(
                             viewModel.setBasicAlertData(
                                 SettingBasicAlertState(
                                     title = runBlocking { getString(Res.string.clear_listening_history) },
-                                    message =
-                                        runBlocking {
-                                            val confirm = getString(Res.string.clear_listening_history_confirm)
-                                            if (viewModel.librarySyncPaired) "$confirm\n\n${getString(Res.string.clear_listening_history_unpairs)}" else confirm
-                                        },
+                                    message = runBlocking { getString(Res.string.clear_listening_history_confirm) },
                                     confirm =
                                         runBlocking { getString(Res.string.clear) } to {
                                             viewModel.clearListeningHistory()
@@ -3016,9 +2965,6 @@ fun SettingScreen(
                 }
             },
         )
-    }
-    if (showLibrarySyncDialog) {
-        LibrarySyncDialog(onDismiss = { showLibrarySyncDialog = false })
     }
     if (showAiModelPicker) {
         val aiModels by viewModel.aiModels.collectAsStateWithLifecycle()

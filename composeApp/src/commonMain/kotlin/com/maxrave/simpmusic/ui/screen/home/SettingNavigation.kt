@@ -17,3 +17,7 @@ internal fun settingSectionKeys(isAndroid: Boolean): List<String> = listOfNotNul
     "developer_option",
     "end",
 )
+
+/** Pin only once the in-list toolbar has scrolled away (or a later item is visible). */
+internal fun shouldPinSettingsToolbar(firstItem: Int, scrollOffset: Int, toolbarHeight: Int): Boolean =
+    firstItem > 0 || (toolbarHeight > 0 && scrollOffset >= toolbarHeight)

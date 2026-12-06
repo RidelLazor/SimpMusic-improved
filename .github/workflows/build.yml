@@ -69,6 +69,8 @@ jobs:
           distribution: microsoft
           java-version: '21'
           cache: gradle
+      - name: Verify removed Library Sync entry points
+        run: python3 tools/test_removed_library_sync.py
       - name: Test guest-only credential handling
         run: ./gradlew :data:jvmTest --tests "com.maxrave.data.dataStore.GuestDataStoreManagerTest" -PisFullBuild=false --no-configuration-cache
       - name: Run JVM tests
