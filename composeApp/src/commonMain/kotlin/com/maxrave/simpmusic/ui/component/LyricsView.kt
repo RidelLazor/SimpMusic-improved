@@ -582,7 +582,7 @@ fun LyricsView(
             backingVocalParent(displayLines.lines, index, displayLines.interludeIndices)?.let { index to it }
         }.toMap()
     }
-    val backingAnchor = backingParents[currentLineIndex]
+    val backingAnchor = backingParents[currentLineIndex] ?: heldLyricIndex?.let { backingParents[it] }
     val scrollLineIndex = listOfNotNull(heldLyricIndex, overlappingLineIndexes.minOrNull(), backingAnchor).minOrNull() ?: currentLineIndex
     LaunchedEffect(scrollLineIndex, lyricsData.lyrics.syncType, appleStyle, stagger) {
         if (scrollLineIndex > -1 &&
@@ -728,7 +728,13 @@ fun LyricsView(
                                             },
                                     )
                                     if (split != null) {
+                                        val inlineBackingScale by animateFloatAsState(
+                                            targetValue = if (isActiveLine && current.current - lyricsOffsetMs >= split.second.words.first().startTimeMs) 1f else 0.96f,
+                                            animationSpec = tween(240, easing = FastOutSlowInEasing),
+                                            label = "inlineBackingVocalPop",
+                                        )
                                         RichSyncLyricsLineItem(
+                                            modifier = Modifier.graphicsLayer { scaleX = inlineBackingScale; scaleY = inlineBackingScale },
                                             parsedLine = split.second,
                                             translatedWords = null,
                                             currentTimeMs = current.current - lyricsOffsetMs,
