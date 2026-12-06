@@ -1895,6 +1895,7 @@ fun SettingScreen(
                                 DataStoreManager.YOUTUBE -> stringResource(Res.string.youtube_transcript)
                                 DataStoreManager.LRCLIB -> stringResource(Res.string.lrclib)
                                 DataStoreManager.BETTER_LYRICS -> stringResource(Res.string.better_lyrics)
+                                DataStoreManager.LIRIQO -> "LiriQo · multiple sources"
                                 else -> stringResource(Res.string.unknown)
                             },
                         onClick = {
@@ -1912,6 +1913,7 @@ fun SettingScreen(
                                                     (mainLyricsProvider == DataStoreManager.LRCLIB) to runBlocking { getString(Res.string.lrclib) },
                                                     (mainLyricsProvider == DataStoreManager.BETTER_LYRICS) to
                                                         runBlocking { getString(Res.string.better_lyrics) },
+                                                    (mainLyricsProvider == DataStoreManager.LIRIQO) to "LiriQo · multiple sources",
                                                 ),
                                         ),
                                     confirm =
@@ -1922,6 +1924,7 @@ fun SettingScreen(
                                                     runBlocking { getString(Res.string.youtube_transcript) } -> DataStoreManager.YOUTUBE
                                                     runBlocking { getString(Res.string.lrclib) } -> DataStoreManager.LRCLIB
                                                     runBlocking { getString(Res.string.better_lyrics) } -> DataStoreManager.BETTER_LYRICS
+                                                    "LiriQo · multiple sources" -> DataStoreManager.LIRIQO
                                                     else -> DataStoreManager.SIMPMUSIC
                                                 },
                                             )

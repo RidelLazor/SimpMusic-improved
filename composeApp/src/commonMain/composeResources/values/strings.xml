@@ -1196,4 +1196,8 @@
     <string name="app_icon_pixel">Pixel</string>
     <string name="app_icon_close_warning">Changing the app icon will close your app. Open it again from the new icon. Are you sure?</string>
     <string name="comments_guest_read_only">Comments are read-only in PoleMusic.</string>
+    <string name="pole_home_kicker">YOUR MUSIC, YOUR SPACE</string>
+    <string name="pole_home_title">Find your next favorite</string>
+    <string name="pole_home_search">Explore music</string>
+    <string name="pole_home_library">Your library</string>
 </resources>

@@ -212,6 +212,16 @@ class SimpMusicLyrics {
         parameter("q", "$q_artist $q_track")
     }
 
+    suspend fun searchLiriqo(videoId: String, title: String, artist: String, duration: Int) =
+        httpClient.get("https://api.liriqo-alfarrizi.my.id/v1/lyrics") {
+            header(HttpHeaders.UserAgent, "PoleMusic (https://github.com/RidelLazor/SimpMusic-improved)")
+            parameter("v", videoId)
+            parameter("title", title)
+            parameter("artist", artist)
+            parameter("duration", duration)
+            parameter("full", 1)
+        }
+
     suspend fun searchBetterLyrics(
         q_track: String,
         q_artist: String,

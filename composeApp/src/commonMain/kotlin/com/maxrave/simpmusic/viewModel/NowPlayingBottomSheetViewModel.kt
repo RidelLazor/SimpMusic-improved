@@ -11,6 +11,7 @@ import com.maxrave.domain.data.model.searchResult.songs.Artist
 import com.maxrave.domain.data.model.streams.YouTubeWatchEndpoint
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.BETTER_LYRICS
+import com.maxrave.domain.manager.DataStoreManager.Values.LIRIQO
 import com.maxrave.domain.manager.DataStoreManager.Values.LRCLIB
 import com.maxrave.domain.manager.DataStoreManager.Values.SIMPMUSIC
 import com.maxrave.domain.manager.DataStoreManager.Values.YOUTUBE
@@ -115,6 +116,8 @@ class NowPlayingBottomSheetViewModel(
                             LRCLIB -> {
                                 _uiState.update { it.copy(mainLyricsProvider = LRCLIB) }
                             }
+
+                            LIRIQO -> { _uiState.update { it.copy(mainLyricsProvider = LIRIQO) } }
 
                             BETTER_LYRICS -> {
                                 _uiState.update { it.copy(mainLyricsProvider = BETTER_LYRICS) }
@@ -317,7 +320,7 @@ class NowPlayingBottomSheetViewModel(
                 }
 
                 is NowPlayingBottomSheetUIEvent.ChangeLyricsProvider -> {
-                    if (listOf(SIMPMUSIC, YOUTUBE, LRCLIB, BETTER_LYRICS).contains(ev.lyricsProvider)) {
+                    if (listOf(SIMPMUSIC, YOUTUBE, LRCLIB, BETTER_LYRICS, LIRIQO).contains(ev.lyricsProvider)) {
                         dataStoreManager.setLyricsProvider(ev.lyricsProvider)
                     } else {
                         return@launch

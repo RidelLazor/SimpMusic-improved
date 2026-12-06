@@ -727,6 +727,8 @@ internal fun ExpressiveBelowTheFold(
                                         stringResource(Res.string.offline_mode)
                                     }
 
+                                    LyricsProvider.LIRIQO -> "LiriQo · ${state.screenData.lyricsData?.lyrics?.attribution ?: "Unknown source"}"
+
                                     LyricsProvider.BETTER_LYRICS -> {
                                         stringResource(Res.string.lyrics_provider_betterlyrics)
                                     }

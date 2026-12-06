@@ -1571,6 +1571,7 @@ fun NowPlayingBottomSheet(
                     DataStoreManager.LRCLIB -> 1
                     DataStoreManager.YOUTUBE -> 2
                     DataStoreManager.BETTER_LYRICS -> 3
+                    DataStoreManager.LIRIQO -> 4
                     else -> 0
                 },
             )
@@ -1636,6 +1637,14 @@ fun NowPlayingBottomSheet(
                             Spacer(modifier = Modifier.size(10.dp))
                             Text(text = stringResource(Res.string.better_lyrics), style = typo().labelSmall)
                         }
+                        Row(
+                            modifier = Modifier.padding(horizontal = 4.dp).fillMaxWidth().clickable { selected = 4 },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = selected == 4, onClick = { selected = 4 })
+                            Spacer(modifier = Modifier.size(10.dp))
+                            Text(text = "LiriQo · multiple sources", style = typo().labelSmall)
+                        }
                     }
                 },
                 confirmButton = {
@@ -1648,6 +1657,7 @@ fun NowPlayingBottomSheet(
                                         1 -> DataStoreManager.LRCLIB
                                         2 -> DataStoreManager.YOUTUBE
                                         3 -> DataStoreManager.BETTER_LYRICS
+                                        4 -> DataStoreManager.LIRIQO
                                         else -> DataStoreManager.SIMPMUSIC
                                     },
                                 ),

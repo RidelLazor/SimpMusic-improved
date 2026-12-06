@@ -170,6 +170,8 @@ import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.MoodDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.NotificationDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
+import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
+import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PodcastDestination
@@ -212,6 +214,10 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.pole_home_kicker
+import simpmusic.composeapp.generated.resources.pole_home_title
+import simpmusic.composeapp.generated.resources.pole_home_search
+import simpmusic.composeapp.generated.resources.pole_home_library
 import simpmusic.composeapp.generated.resources.all
 import simpmusic.composeapp.generated.resources.app_icon
 import simpmusic.composeapp.generated.resources.app_name
@@ -575,6 +581,12 @@ fun HomeScreen(
                                             ),
                                         )
                                     }
+                                    if (index == 0) {
+                                        PoleMusicWelcome(
+                                            onSearch = { navController.navigate(SearchDestination) },
+                                            onLibrary = { navController.navigate(LibraryDestination) },
+                                        )
+                                    }
                                     // Android drops the 8dp over each section's title: the list's own 8dp
                                     // spacing already separates it from the shelf above.
                                     if (getPlatform() != Platform.Android) Spacer(modifier = Modifier.height(8.dp))
@@ -793,8 +805,11 @@ fun HomeScreen(
                                 WindowInsets.statusBars,
                             ),
                 )
-                // PoleMusic's own masthead is separate from the account/filter controls. The
-                // subtle spectrum echoes the logo without competing with album artwork.
+                val createActions: @Composable () -> Unit = {
+                    CreateActions(backdrop = chipBackdrop, navController = navController,
+                        onSettings = { navController.navigate(SettingsDestination) })
+                }
+                // Brand and utility controls form one compact, stable toolbar.
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -820,24 +835,14 @@ fun HomeScreen(
                             ),
                         )
                     }
+                    Box(Modifier.padding(start = 4.dp)) { createActions() }
+                    Box(Modifier.padding(start = 4.dp)) {
+                        HomeAccountButton(accountName = accountInfo?.first, thumbnailUrl = accountInfo?.second, navController = navController)
+                    }
                 }
-                // The avatar stays put and the chips scroll only to its right, clipped there instead of
-                // passing over it, each end faded while chips wait past that edge. On a phone held
-                // upright Create rides at the end of the chip row: the row is at least as wide as its
-                // strip, so at rest Create sits at the right edge, and a Mood that opens wide pushes it
-                // along instead of sliding under it. On Desktop and in landscape Create stays put at the
-                // right edge, like the avatar.
-                val createPinned = getPlatform() == Platform.Desktop || getScreenSizeInfo().let { it.wDP >= it.hDP }
+                // Filters live below the toolbar and can use the whole width on narrow phones.
                 val chipHeadFade by animateFloatAsState(if (chipRowState.canScrollBackward) 1f else 0f)
                 val chipTailFade by animateFloatAsState(if (chipRowState.canScrollForward) 1f else 0f)
-                // Notifications moved into the avatar menu, Listen Together into the Create sheet.
-                val createActions: @Composable () -> Unit = {
-                    CreateActions(
-                        backdrop = chipBackdrop,
-                        navController = navController,
-                        onSettings = { navController.navigate(SettingsDestination) },
-                    )
-                }
                 Row(
                     modifier =
                         Modifier
@@ -845,13 +850,6 @@ fun HomeScreen(
                             .height(56.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.padding(start = 16.dp, end = 8.dp)) {
-                        HomeAccountButton(
-                            accountName = accountInfo?.first,
-                            thumbnailUrl = accountInfo?.second,
-                            navController = navController,
-                        )
-                    }
                     BoxWithConstraints(
                         Modifier
                             .weight(1f)
@@ -865,7 +863,7 @@ fun HomeScreen(
                                     .mouseDragScroll(chipRowState)
                                     .horizontalScroll(chipRowState)
                                     .widthIn(min = maxWidth)
-                                    .padding(end = if (createPinned) 0.dp else 16.dp),
+                                    .padding(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -896,16 +894,32 @@ fun HomeScreen(
                                     backdrop = chipBackdrop,
                                 )
                             }
-                            if (!createPinned) {
-                                Box(Modifier.padding(start = 8.dp)) { createActions() }
-                            }
                         }
-                    }
-                    if (createPinned) {
-                        Box(Modifier.padding(start = 8.dp, end = 16.dp)) { createActions() }
                     }
                 }
             }
+        }
+    }
+}
+
+/** An editorial welcome panel rather than another media shelf. Uses theme colors and no animation. */
+@Composable
+private fun PoleMusicWelcome(onSearch: () -> Unit, onLibrary: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp)
+            .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 30.dp, bottomEnd = 8.dp, bottomStart = 30.dp))
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+    ) {
+        Text(stringResource(Res.string.pole_home_kicker), style = typo().bodySmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1)
+        Spacer(Modifier.height(5.dp))
+        Text(stringResource(Res.string.pole_home_title), style = typo().headlineSmall,
+            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 2)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TextButton(onClick = onSearch) { Text(stringResource(Res.string.pole_home_search), color = MaterialTheme.colorScheme.onPrimaryContainer) }
+            TextButton(onClick = onLibrary) { Text(stringResource(Res.string.pole_home_library), color = MaterialTheme.colorScheme.onPrimaryContainer) }
         }
     }
 }

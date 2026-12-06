@@ -73,6 +73,8 @@ interface LyricsCanvasRepository {
         duration: Int?,
     ): Flow<Resource<Lyrics>>
 
+    fun getLiriqoLyrics(videoId: String, artist: String, track: String, duration: Int): Flow<Resource<Lyrics>>
+
     fun getBetterLyrics(
         artist: String,
         track: String,

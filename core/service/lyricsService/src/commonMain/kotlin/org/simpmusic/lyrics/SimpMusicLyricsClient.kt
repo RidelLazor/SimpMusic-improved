@@ -20,6 +20,7 @@ import org.simpmusic.lyrics.models.response.BetterLyricsResponse
 import org.simpmusic.lyrics.models.response.LrclibObject
 import org.simpmusic.lyrics.models.response.LyricsResponse
 import org.simpmusic.lyrics.models.response.TranslatedLyricsResponse
+import org.simpmusic.lyrics.parser.parseLiriqoResponse
 import org.simpmusic.lyrics.parser.parseLrclibLyrics
 import com.maxrave.domain.utils.trackMatchScore
 import kotlin.math.abs
@@ -152,6 +153,12 @@ class SimpMusicLyricsClient {
                 ).body<List<LrclibObject>>()
         val lrclibObject = selectLrclibLyricsRecord(rs, duration, q_track, q_artist)
         lrclibObject?.let { record -> parseLrclibLyrics(record)?.copy(id = record.id.toString()) }
+    }
+
+    suspend fun searchLiriqo(videoId: String, title: String, artist: String, duration: Int) = runCatching {
+        val response = lyricsService.searchLiriqo(videoId, title, artist, duration)
+        if (response.status.value !in 200..299) throw Exception("LiriQo HTTP ${response.status.value}")
+        parseLiriqoResponse(response.bodyAsText(), videoId, title, artist, duration)
     }
 
     suspend fun searchBetterLyrics(

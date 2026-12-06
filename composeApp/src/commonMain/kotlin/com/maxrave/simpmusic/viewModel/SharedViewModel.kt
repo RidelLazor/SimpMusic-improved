@@ -1532,7 +1532,7 @@ class SharedViewModel(
         }
 
         val shouldSendLyricsToSimpMusic =
-            _shareSavedLyrics.value && lyricsProvider != LyricsProvider.SIMPMUSIC
+            _shareSavedLyrics.value && lyricsProvider != LyricsProvider.SIMPMUSIC && lyricsProvider != LyricsProvider.LIRIQO
         if (_nowPlayingState.value?.songEntity?.videoId == videoId) {
             val track = _nowPlayingState.value?.track
             when (isTranslatedLyrics) {
@@ -1595,8 +1595,9 @@ class SharedViewModel(
                                 ),
                         )
                     }
-                    // Save lyrics to database
-                    viewModelScope.launch {
+                    // Aggregated lyrics carry live upstream attribution; do not cache a copy which
+                    // would lose that attribution, or redistribute it to the community database.
+                    if (lyricsProvider != LyricsProvider.LIRIQO) viewModelScope.launch {
                         lyricsCanvasRepository.insertLyrics(
                             LyricsEntity(
                                 videoId = videoId,
@@ -1689,6 +1690,10 @@ class SharedViewModel(
                         (artist ?: ""),
                         duration,
                     )
+                }
+
+                DataStoreManager.LIRIQO -> {
+                    getLiriqoLyrics(song, artist.orEmpty(), duration)
                 }
 
                 DataStoreManager.BETTER_LYRICS -> {
@@ -1861,6 +1866,18 @@ class SharedViewModel(
                     }
                 }
             }
+    }
+
+    private suspend fun getLiriqoLyrics(song: SongEntity, artist: String, duration: Int) {
+        val result = withTimeoutOrNull(30_000L) {
+            lyricsCanvasRepository.getLiriqoLyrics(song.videoId, artist, song.title, duration).firstOrNull()
+        }
+        val data = result?.data
+        if (result is Resource.Success && data != null && !data.isDeleted(song.videoId, LyricsProvider.LIRIQO)) {
+            updateLyrics(song.videoId, duration, data, false, LyricsProvider.LIRIQO)
+        } else {
+            getSimpMusicLyrics(song.videoId, song, artist, duration)
+        }
     }
 
     private suspend fun getBetterLyrics(
@@ -2491,6 +2508,7 @@ enum class LyricsProvider {
     SPOTIFY,
     LRCLIB,
     BETTER_LYRICS,
+    LIRIQO,
     AI,
     OFFLINE,
 }

@@ -497,6 +497,15 @@ internal class LyricsCanvasRepositoryImpl(
                 }
         }.flowOn(Dispatchers.IO)
 
+    override fun getLiriqoLyrics(videoId: String, artist: String, track: String, duration: Int): Flow<Resource<Lyrics>> =
+        flow {
+            simpMusicLyrics.searchLiriqo(videoId, track, artist, duration)
+                .onSuccess { result ->
+                    if (result == null) emit(Resource.Error<Lyrics>("No matching LiriQo lyrics"))
+                    else emit(Resource.Success(result.first.toLyrics().copy(attribution = result.second)))
+                }.onFailure { emit(Resource.Error<Lyrics>("LiriQo unavailable")) }
+        }.flowOn(Dispatchers.IO)
+
     override fun getBetterLyrics(
         artist: String,
         track: String,
