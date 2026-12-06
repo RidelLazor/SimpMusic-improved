@@ -87,6 +87,9 @@ android {
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".poleui"
+            versionNameSuffix = "-ui-preview"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
