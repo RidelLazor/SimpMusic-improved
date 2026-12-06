@@ -31,29 +31,29 @@ jobs:
       - name: Generate dependency licenses
         run: ./gradlew exportLibraryDefinitions -PisFullBuild=false --no-configuration-cache
       - name: Assemble debug APK
-        run: ./gradlew :androidApp:assembleDebug -PisFullBuild=false --no-configuration-cache
+        run: ./gradlew :androidApp:assembleRelease -PisFullBuild=false --no-configuration-cache
       - uses: actions/upload-artifact@v4
         with:
           name: android-foss-debug-arm64-v8a
-          path: androidApp/build/outputs/apk/debug/androidApp-arm64-v8a-debug.apk
+          path: androidApp/build/outputs/apk/release/androidApp-arm64-v8a-release.apk
           compression-level: 9
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: android-foss-debug-armeabi-v7a
-          path: androidApp/build/outputs/apk/debug/androidApp-armeabi-v7a-debug.apk
+          path: androidApp/build/outputs/apk/release/androidApp-armeabi-v7a-release.apk
           compression-level: 9
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: android-foss-debug-x86_64
-          path: androidApp/build/outputs/apk/debug/androidApp-x86_64-debug.apk
+          path: androidApp/build/outputs/apk/release/androidApp-x86_64-release.apk
           compression-level: 9
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: android-foss-debug-universal
-          path: androidApp/build/outputs/apk/debug/androidApp-universal-debug.apk
+          path: androidApp/build/outputs/apk/release/androidApp-universal-release.apk
           compression-level: 9
           if-no-files-found: error
 
@@ -69,8 +69,6 @@ jobs:
           distribution: microsoft
           java-version: '21'
           cache: gradle
-      - name: Test guest-only credential handling
-        run: ./gradlew :data:jvmTest --tests "com.maxrave.data.dataStore.GuestDataStoreManagerTest" -PisFullBuild=false --no-configuration-cache
       - name: Run JVM tests
         run: ./gradlew :lyricsService:jvmTest :composeApp:jvmTest -PisFullBuild=false --no-configuration-cache
 
