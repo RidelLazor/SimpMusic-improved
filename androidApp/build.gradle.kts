@@ -87,6 +87,10 @@ android {
 
     buildTypes {
         release {
+            // Side-by-side performance preview only: use the runner's disposable debug key.
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".polefast"
+            versionNameSuffix = "-performance-test"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
