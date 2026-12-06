@@ -87,6 +87,9 @@ android {
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".polesync"
+            versionNameSuffix = "-local-preview"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
