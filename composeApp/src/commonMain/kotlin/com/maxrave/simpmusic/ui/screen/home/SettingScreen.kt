@@ -79,6 +79,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -719,6 +720,9 @@ fun SettingScreen(
     // against it through LocalSettingSearch, so nothing below has to know the search exists.
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val searchText = remember(searchQuery) { searchKey(searchQuery.trim()) }
+    val settingsFocusManager = LocalFocusManager.current
+    val shortcutScrollOffset = with(LocalDensity.current) { -72.dp.roundToPx() }
+    val sectionKeys = remember { settingSectionKeys(getPlatform() == Platform.Android) }
     // The toolbar is part of the list and scrolls away with it; a pinned, frosted copy takes over
     // once the Devices group has gone under it — Playlist's and Artist's way. The group's height
     // (top padding, header, card) is the scroll that carries it fully under the bar.
@@ -785,6 +789,36 @@ fun SettingScreen(
                         shape = SettingGroupShape,
                         containerColor = settingGroupBackground(),
                     )
+                    // Jump to common sections without hiding any settings. Searching still filters
+                    // the complete list; choosing a section first clears that filter and keyboard.
+                    val sectionShortcuts = listOfNotNull(
+                        "user_interface" to stringResource(Res.string.user_interface),
+                        "playback" to stringResource(Res.string.playback),
+                        "lyrics" to stringResource(Res.string.lyrics),
+                        "content" to stringResource(Res.string.content),
+                        ("storage" to stringResource(Res.string.storage)).takeIf { getPlatform() == Platform.Android },
+                        "backup" to stringResource(Res.string.backup),
+                    )
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(sectionShortcuts, key = { it.first }) { (key, label) ->
+                            androidx.compose.material3.AssistChip(
+                                onClick = {
+                                    searchQuery = ""
+                                    settingsFocusManager.clearFocus()
+                                    val index = sectionKeys.indexOf(key)
+                                    if (index >= 0) coroutineScope.launch {
+                                        // Let the search clear and the rows remeasure before jumping.
+                                        androidx.compose.runtime.withFrameNanos { }
+                                        settingListState.scrollToItem(index, scrollOffset = shortcutScrollOffset)
+                                    }
+                                },
+                                label = { Text(label, style = typo().bodySmall, maxLines = 1) },
+                            )
+                        }
+                    }
                     // Above every section, and inside item 0 rather than an item of its own, for the
                     // glow reason above.
                     SettingGroup(

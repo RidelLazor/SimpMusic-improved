@@ -51,13 +51,17 @@ import simpmusic.composeapp.generated.resources.*
 import kotlin.math.roundToInt
 import kotlin.reflect.KClass
 
-/**
- * The phone bottom bar with liquid glass OFF: the same floating capsule-and-FAB form as the glass
- * bar, drawn flat. One capsule of tabs (Search stays out — it is the round button beside it, the
- * same split the glass bar makes), a sliding rounded indicator instead of the frosted blob, solid
- * theme surfaces instead of refraction. Geometry mirrors the glass bar so switching the setting
- * changes the material, not the layout: 96dp tab cap, 64dp bar, 56dp indicator and FAB.
- */
+/** Stable order regardless of which optional tabs are enabled. */
+internal fun bottomNavigationScreens(showAnalytics: Boolean, showMix: Boolean): List<BottomNavScreen> =
+    listOfNotNull(
+        BottomNavScreen.Home,
+        BottomNavScreen.Search,
+        BottomNavScreen.Library,
+        BottomNavScreen.MixForYou.takeIf { showMix },
+        BottomNavScreen.Analytics.takeIf { showAnalytics },
+    )
+
+/** A full-width, always-visible navigation bar with Search as a peer tab. */
 @Composable
 fun AppBottomNavigationBar(
     startDestination: Any = HomeDestination,
@@ -67,17 +71,10 @@ fun AppBottomNavigationBar(
     reloadDestinationIfNeeded: (KClass<*>) -> Unit = { _ -> },
 ) {
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
-    // `ordinal` identifies a tab, it is NOT the position — Mix for you and Analytics sit before
-    // Library here while keeping the ordinal they were declared with, so that the numbering stays
-    // stable whether or not those tabs are present.
-    val bottomNavScreens =
-        listOfNotNull(
-            BottomNavScreen.Home,
-            BottomNavScreen.MixForYou.takeIf { showMixForYouTab },
-            BottomNavScreen.Analytics.takeIf { showAnalyticsTab },
-            BottomNavScreen.Library,
-            BottomNavScreen.Search,
-        )
+    // Ordinals are stable IDs, not display positions.
+    val bottomNavScreens = remember(showAnalyticsTab, showMixForYouTab) {
+        bottomNavigationScreens(showAnalyticsTab, showMixForYouTab)
+    }
     var selectedIndex by rememberSaveable {
         mutableIntStateOf(
             when (startDestination) {
@@ -99,6 +96,15 @@ fun AppBottomNavigationBar(
         ) {
             selectedIndex = BottomNavScreen.Home.ordinal
         }
+    }
+    // External links and back navigation can select a root without a tab click. Keep details
+    // associated with the last selected root, but follow an explicitly reached root immediately.
+    LaunchedEffect(currentBackStackEntry, bottomNavScreens) {
+        val destination = currentBackStackEntry?.destination
+        val root = bottomNavScreens.firstOrNull { screen ->
+            destination?.hierarchy?.any { it.hasRoute(screen.destination::class) } == true
+        }
+        if (root != null) selectedIndex = root.ordinal
     }
     val selectTab: (BottomNavScreen) -> Unit = { screen ->
         if (selectedIndex == screen.ordinal) {
@@ -122,35 +128,32 @@ fun AppBottomNavigationBar(
         }
     }
 
-    // Search rides in its own circular button, so the capsule holds everything else.
-    val barTabs = bottomNavScreens.filter { it != BottomNavScreen.Search }
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        // One centred cluster — capsule, gap, FAB — exactly like the glass bar: fill = false keeps
-        // the capsule at its measured width, so the leftover goes around the cluster instead of
-        // wedging itself between the capsule and the search button.
-        horizontalArrangement = Arrangement.Center,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(NavigationBarDefaults.windowInsets)
-                .padding(horizontal = 16.dp)
-                .padding(top = 4.dp, bottom = 8.dp),
+    NavigationBar(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        tonalElevation = 0.dp,
+        windowInsets = NavigationBarDefaults.windowInsets,
     ) {
-        BoxWithConstraints(Modifier.weight(1f, fill = false)) {
-            FlatTabBar(
-                tabs = barTabs,
-                selectedIndex = selectedIndex,
-                availableWidth = maxWidth,
-                onTabSelected = selectTab,
+        bottomNavScreens.forEach { screen ->
+            val selected = selectedIndex == screen.ordinal
+            NavigationBarItem(
+                selected = selected,
+                onClick = { selectTab(screen) },
+                icon = screen.icon,
+                label = {
+                    Text(stringResource(screen.title), style = typo().bodySmall, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                },
+                alwaysShowLabel = true,
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
             )
         }
-        Spacer(Modifier.size(12.dp))
-        FlatSearchButton(
-            selected = selectedIndex == BottomNavScreen.Search.ordinal,
-            onClick = { selectTab(BottomNavScreen.Search) },
-        )
     }
 }
 

@@ -1,0 +1,25 @@
+package com.maxrave.simpmusic.ui.screen.home
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+
+class SettingNavigationTest {
+    @Test fun androidShortcutsPointToActualItemOrder() {
+        val sections = settingSectionKeys(true)
+        assertEquals(0, sections.indexOf("user_interface"))
+        assertEquals(3, sections.indexOf("playback"))
+        assertEquals(5, sections.indexOf("lyrics"))
+        assertEquals(9, sections.indexOf("storage"))
+        assertEquals(10, sections.indexOf("backup"))
+        assertEquals(sections.size, sections.toSet().size)
+    }
+    @Test fun desktopSkipsAndroidOnlySections() {
+        val sections = settingSectionKeys(false)
+        assertFalse("audio" in sections)
+        assertFalse("storage" in sections)
+        assertEquals(2, sections.indexOf("playback"))
+        assertEquals(4, sections.indexOf("lyrics"))
+        assertEquals(8, sections.indexOf("backup"))
+    }
+}

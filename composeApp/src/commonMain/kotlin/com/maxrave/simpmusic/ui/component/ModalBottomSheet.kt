@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -1704,36 +1705,44 @@ fun NowPlayingBottomSheet(
                     if (queuePosition != null) {
                         QueueItemActions(position = queuePosition, onDone = hideModalBottomSheet)
                     }
-                    Crossfade(targetState = onDelete != null) {
-                        if (it) {
-                            ActionButton(
-                                icon = SimpIcons.Delete,
-                                text = Res.string.delete_song_from_playlist,
-                            ) {
-                                hideModalBottomSheet()
-                                onDelete?.invoke()
+                    val downloadBlockedAsLive =
+                        uiState.songUIState.isLive &&
+                            uiState.songUIState.downloadState == DownloadState.STATE_NOT_DOWNLOADED
+                    val downloadIcon = when (uiState.songUIState.downloadState) {
+                        DownloadState.STATE_DOWNLOADED -> SimpIcons.DownloadForOffline
+                        DownloadState.STATE_DOWNLOADING, DownloadState.STATE_PREPARING -> SimpIcons.Downloading
+                        else -> SimpIcons.DownloadForOfflineOutlined
+                    }
+                    val downloadLabel = if (downloadBlockedAsLive) Res.string.download_disabled_live else when (uiState.songUIState.downloadState) {
+                        DownloadState.STATE_DOWNLOADED -> Res.string.remove_download
+                        DownloadState.STATE_DOWNLOADING, DownloadState.STATE_PREPARING -> Res.string.cancel_download
+                        else -> Res.string.download
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (queuePosition == null) {
+                            QuickSheetAction(SimpIcons.PlayCircle, Res.string.play_next) {
+                                viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.PlayNext)
                             }
                         }
-                    }
-                    Crossfade(targetState = onLibraryDelete != null) {
-                        if (it) {
-                            ActionButton(
-                                icon = SimpIcons.Delete,
-                                text = Res.string.delete,
-                            ) {
-                                hideModalBottomSheet()
-                                onLibraryDelete?.invoke()
-                            }
+                        QuickSheetAction(SimpIcons.PlaylistAdd, Res.string.add_to_a_playlist) {
+                            viewModel.resetPlaylists()
+                            addToAPlaylist = true
+                        }
+                        QuickSheetAction(downloadIcon, downloadLabel, enabled = !downloadBlockedAsLive) {
+                            viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Download)
                         }
                     }
-                    if (onRemoveFromCache != null) {
+                    // A queue row is already in the queue and gets its own move actions above.
+                    if (queuePosition == null) {
+                        val addToQueueBlock = rememberAddToQueueBlock()
                         ActionButton(
-                            icon = SimpIcons.Delete,
-                            text = Res.string.remove_from_cache,
-                        ) {
-                            hideModalBottomSheet()
-                            onRemoveFromCache()
-                        }
+                            icon = SimpIcons.QueueMusic,
+                            text = addToQueueBlock.addToQueueLabel(),
+                            enable = addToQueueBlock == null,
+                        ) { viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToQueue) }
                     }
                     CheckBoxActionButton(
                         defaultChecked = uiState.songUIState.liked,
@@ -1754,71 +1763,6 @@ fun NowPlayingBottomSheet(
                             enable = youTubeDislike == YouTubeDislikeState.DISLIKE,
                         ) {
                             onYouTubeDislike(uiState.songUIState.videoId)
-                        }
-                    }
-                    // A live broadcast has no file to keep. The row stays visible, disabled, so the
-                    // reason can be read — the same way Add to queue says why it is blocked.
-                    val downloadBlockedAsLive =
-                        uiState.songUIState.isLive &&
-                            uiState.songUIState.downloadState == DownloadState.STATE_NOT_DOWNLOADED
-                    ActionButton(
-                        icon =
-                            when (uiState.songUIState.downloadState) {
-                                DownloadState.STATE_NOT_DOWNLOADED -> SimpIcons.DownloadForOfflineOutlined
-                                DownloadState.STATE_DOWNLOADING -> SimpIcons.Downloading
-                                DownloadState.STATE_DOWNLOADED -> SimpIcons.DownloadForOffline
-                                DownloadState.STATE_PREPARING -> SimpIcons.Downloading
-                                else -> SimpIcons.DownloadForOfflineOutlined
-                            },
-                        // The old baseline_downloaded.xml carried #FF00A0CB baked in; the shared
-                        // symbol is neutral, so the "done" state has to say the colour out loud.
-                        iconColor =
-                            if (uiState.songUIState.downloadState == DownloadState.STATE_DOWNLOADED) {
-                                Color(0xFF00A0CB)
-                            } else {
-                                Color.Unspecified
-                            },
-                        // The row names what a tap does rather than the state: the icon already
-                        // shows the state, and a label that only repeated it hid the one place a
-                        // single download could be removed (#2176).
-                        text =
-                            if (downloadBlockedAsLive) {
-                                Res.string.download_disabled_live
-                            } else {
-                                when (uiState.songUIState.downloadState) {
-                                    DownloadState.STATE_NOT_DOWNLOADED -> Res.string.download
-                                    DownloadState.STATE_DOWNLOADING -> Res.string.cancel_download
-                                    DownloadState.STATE_DOWNLOADED -> Res.string.remove_download
-                                    DownloadState.STATE_PREPARING -> Res.string.cancel_download
-                                    else -> Res.string.download
-                                }
-                            },
-                        enable = !downloadBlockedAsLive,
-                    ) {
-                        viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Download)
-                    }
-                    ActionButton(
-                        icon = SimpIcons.PlaylistAdd,
-                        text = Res.string.add_to_a_playlist,
-                    ) {
-                        viewModel.resetPlaylists()
-                        addToAPlaylist = true
-                    }
-                    // A queue row is already in the queue: its own rows above move it instead.
-                    if (queuePosition == null) {
-                        ActionButton(
-                            icon = SimpIcons.PlayCircle,
-                            text = Res.string.play_next,
-                        ) {
-                            viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.PlayNext)
-                        }
-                        val addToQueueBlock = rememberAddToQueueBlock()
-                        ActionButton(
-                            icon = SimpIcons.QueueMusic,
-                            text = addToQueueBlock.addToQueueLabel(),
-                            enable = addToQueueBlock == null,
-                        ) {
-                            viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToQueue)
                         }
                     }
                     ActionButton(
@@ -1948,6 +1892,37 @@ fun NowPlayingBottomSheet(
                         text = Res.string.share,
                     ) {
                         viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Share)
+                    }
+                    Crossfade(targetState = onDelete != null) {
+                        if (it) {
+                            ActionButton(
+                                icon = SimpIcons.Delete,
+                                text = Res.string.delete_song_from_playlist,
+                            ) {
+                                hideModalBottomSheet()
+                                onDelete?.invoke()
+                            }
+                        }
+                    }
+                    Crossfade(targetState = onLibraryDelete != null) {
+                        if (it) {
+                            ActionButton(
+                                icon = SimpIcons.Delete,
+                                text = Res.string.delete,
+                            ) {
+                                hideModalBottomSheet()
+                                onLibraryDelete?.invoke()
+                            }
+                        }
+                    }
+                    if (onRemoveFromCache != null) {
+                        ActionButton(
+                            icon = SimpIcons.Delete,
+                            text = Res.string.remove_from_cache,
+                        ) {
+                            hideModalBottomSheet()
+                            onRemoveFromCache()
+                        }
                     }
                     EndOfModalBottomSheet()
                 }
@@ -2181,6 +2156,31 @@ fun SheetItemHeader(
         thickness = 1.dp,
     )
     Spacer(modifier = Modifier.height(2.dp))
+}
+
+/** Frequently used song actions sit directly beneath the track header. */
+@Composable
+private fun RowScope.QuickSheetAction(
+    icon: ImageVector,
+    label: StringResource,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val colors = rememberSurfaceDarkColors()
+    Column(
+        modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 0.12f else 0.05f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .heightIn(min = 84.dp).padding(horizontal = 6.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = if (enabled) colors.content else colors.disabled, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.height(5.dp))
+        Text(stringResource(label), style = typo().bodySmall,
+            color = if (enabled) colors.content else colors.disabled,
+            textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 @Composable
@@ -3207,9 +3207,8 @@ fun PlaylistBottomSheet(
                     shape = RoundedCornerShape(50),
                 ) {}
                 Spacer(modifier = Modifier.height(5.dp))
+                SheetItemHeader(thumbnail = saveAs?.thumbnails, title = saveAs?.title ?: playlistName, subtitle = saveAs?.author)
                 if (saveAs != null) {
-                    // Opened away from the page, so the sheet names what it acts on.
-                    SheetItemHeader(thumbnail = saveAs.thumbnails, title = saveAs.title, subtitle = saveAs.author)
                     // The song sheet's own Like row, writing the playlist heart: the same `playlist` row
                     // and liked flag, so it lists in Favorite Playlists and rides Library sync like a
                     // heart tapped on the page. Drawn once the stored state is read, because the row
@@ -3408,12 +3407,7 @@ fun LocalPlaylistBottomSheet(
                         shape = RoundedCornerShape(50),
                     ) {}
                     Spacer(modifier = Modifier.height(5.dp))
-                    ActionButton(icon = SimpIcons.Edit, text = Res.string.edit_title) {
-                        showEditTitle = true
-                    }
-                    ActionButton(icon = SimpIcons.AddPhotoAlternate, text = Res.string.edit_thumbnail) {
-                        resultLauncher.launch()
-                    }
+                    SheetItemHeader(thumbnail = null, title = title, subtitle = null)
                     val addToQueueBlock = rememberAddToQueueBlock()
                     ActionButton(
                         icon = SimpIcons.QueueMusic,
@@ -3422,6 +3416,8 @@ fun LocalPlaylistBottomSheet(
                     ) {
                         onAddToQueue()
                     }
+                    ActionButton(icon = SimpIcons.Edit, text = Res.string.edit_title) { showEditTitle = true }
+                    ActionButton(icon = SimpIcons.AddPhotoAlternate, text = Res.string.edit_thumbnail) { resultLauncher.launch() }
                     ActionButton(
                         icon =
                             if (ytPlaylistId != null) {
@@ -3445,10 +3441,6 @@ fun LocalPlaylistBottomSheet(
                     ) {
                         onUpdatePlaylist()
                     }
-                    ActionButton(icon = SimpIcons.Delete, text = Res.string.delete_playlist) {
-                        onDelete()
-                        hideModalBottomSheet()
-                    }
                     val shareTitle = stringResource(Res.string.share_url)
                     ActionButton(
                         icon = SimpIcons.Share,
@@ -3457,6 +3449,10 @@ fun LocalPlaylistBottomSheet(
                     ) {
                         val url = "https://music.youtube.com/playlist?list=${ytPlaylistId?.replaceFirst("VL", "")}"
                         shareUrl(shareTitle, url)
+                    }
+                    ActionButton(icon = SimpIcons.Delete, text = Res.string.delete_playlist) {
+                        onDelete()
+                        hideModalBottomSheet()
                     }
                     EndOfModalBottomSheet()
                 }
