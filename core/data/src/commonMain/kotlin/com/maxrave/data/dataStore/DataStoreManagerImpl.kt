@@ -25,7 +25,6 @@ import com.maxrave.domain.manager.DataStoreManager.Values.PROXY_TYPE_SOCKS
 import com.maxrave.domain.manager.DataStoreManager.Values.REPEAT_ALL
 import com.maxrave.domain.manager.DataStoreManager.Values.REPEAT_MODE_OFF
 import com.maxrave.domain.manager.DataStoreManager.Values.REPEAT_ONE
-import com.maxrave.domain.manager.DataStoreManager.Values.SIMPMUSIC
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.logger.Logger
 import kotlinx.coroutines.Dispatchers
@@ -485,7 +484,7 @@ internal class DataStoreManagerImpl(
 
     override val lyricsProvider =
         settingsDataStore.data.map { preferences ->
-            preferences[LYRICS_PROVIDER] ?: SIMPMUSIC
+            resolveLyricsProvider(preferences[LYRICS_PROVIDER])
         }
 
     override suspend fun setLyricsProvider(provider: String) {

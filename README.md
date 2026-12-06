@@ -22,6 +22,6 @@ The project and included core retain their respective GPL-3.0 licenses: see [LIC
 
 ### Guest-only mode
 
-PoleMusic does not offer YouTube, Spotify, Discord, or Last.fm sign-in. Existing account credentials are retained in local storage but ignored; they are not erased or revoked. Library sync remains available without transferring account logins. YouTube comments are read-only. Upstream SimpMusic promotional prompts and update checks are disabled. SimpMusic Lyrics remains identified by its actual service name.
+PoleMusic does not offer YouTube, Spotify, Discord, or Last.fm sign-in. Existing account credentials are retained in local storage but ignored; they are not erased or revoked. Device-to-device library sync is disabled; local libraries and backups remain available. YouTube comments are read-only. Upstream SimpMusic promotional prompts and update checks are disabled. SimpMusic Lyrics remains identified by its actual service name.
 
 Spicy Lyrics is not yet included: its official API requires authorized credentials and attribution and caching protections.

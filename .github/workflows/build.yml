@@ -72,7 +72,7 @@ jobs:
       - name: Verify removed Library Sync entry points
         run: python3 tools/test_removed_library_sync.py
       - name: Test guest-only credential handling
-        run: ./gradlew :data:jvmTest --tests "com.maxrave.data.dataStore.GuestDataStoreManagerTest" -PisFullBuild=false --no-configuration-cache
+        run: ./gradlew :data:jvmTest --tests "com.maxrave.data.dataStore.GuestDataStoreManagerTest" --tests "com.maxrave.data.dataStore.LyricsProviderDefaultTest" -PisFullBuild=false --no-configuration-cache
       - name: Run JVM tests
         run: ./gradlew :lyricsService:jvmTest :composeApp:jvmTest -PisFullBuild=false --no-configuration-cache
 

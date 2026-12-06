@@ -62,7 +62,7 @@ class NowPlayingBottomSheetViewModel(
             NowPlayingBottomSheetUIState(
                 listLocalPlaylist = emptyList(),
                 listYouTubePlaylist = emptyList(),
-                mainLyricsProvider = SIMPMUSIC,
+                mainLyricsProvider = BETTER_LYRICS,
                 sleepTimer =
                     SleepTimerState(
                         false,
