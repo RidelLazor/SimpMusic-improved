@@ -53,11 +53,11 @@ internal fun splitRichBackingVocal(line: ParsedRichSyncLine): Pair<ParsedRichSyn
     return line.copy(words = lead, lineEndTimeMs = backing.first().startTimeMs) to line.copy(words = backing)
 }
 
-/** Don't attach a parenthesized first row or one separated from its lead by a dots row. */
+/** An interlude between the lead and backing must remain timed and visible. */
 internal fun backingVocalParent(lines: List<Line>, index: Int, interludes: Set<Int>): Int? {
-    if (index <= 0 || index in interludes || index - 1 in interludes) return null
-    if (backingVocalText(lines[index].words) == null) return null
-    return (index - 1).takeIf { backingVocalText(lines[it].words) == null }
+    if (index <= 0 || index in interludes || backingVocalText(lines[index].words) == null) return null
+    val parent = if (index - 1 in interludes) index - 2 else index - 1
+    return parent.takeIf { it >= 0 && it !in interludes && backingVocalText(lines[it].words) == null }
 }
 
 /** Remove only enclosing parentheses; retain all timed syllables and their spacing. */

@@ -260,9 +260,7 @@ internal fun buildDisplayLines(
     val inserted = mutableSetOf<Int>()
     source.forEachIndexed { index, line ->
         out += line
-        val next = source.getOrNull(index + 1) ?: return@forEachIndexed
-        if (backingVocalText(next.words) != null) return@forEachIndexed
-        val nextStartMs = next.startTimeMs.toLongOrNull() ?: return@forEachIndexed
+        val nextStartMs = source.getOrNull(index + 1)?.startTimeMs?.toLongOrNull() ?: return@forEachIndexed
         // Start the dots three seconds into the last timed fragment, without interrupting
         // its own animation. They run until the next lyric starts, even over a sustained note.
         val lastWordStartMs =
