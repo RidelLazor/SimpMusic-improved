@@ -189,6 +189,7 @@ private fun WrappedTheme(
     // colour during composition, so a fresh client every pass would key a fresh loader and a fresh
     // state, and the colour would reset to the fallback on the very recomposition it caused.
     val httpClient = remember { HttpClient(CIO) }
+    DisposableEffect(httpClient) { onDispose { httpClient.close() } }
     val networkLoader = rememberNetworkLoader(httpClient)
     val dominantColorState =
         rememberDominantColorState(

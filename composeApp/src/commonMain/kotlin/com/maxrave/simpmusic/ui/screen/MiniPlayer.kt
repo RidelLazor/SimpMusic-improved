@@ -64,6 +64,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -169,10 +170,6 @@ fun MiniPlayer(
     navController: NavController? = null,
 ) {
     val isLiquidGlassEnabled by sharedViewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
-    val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
-    val timelineState by sharedViewModel.timeline.collectAsStateWithLifecycle()
-    // The Desktop capsule's quality line between its timestamps — see toAudioQualityLabel.
-    val formatState by sharedViewModel.format.collectAsStateWithLifecycle(initialValue = null)
 
     val layer = rememberGraphicsLayer()
 
@@ -208,22 +205,15 @@ fun MiniPlayer(
         remember {
             mutableStateOf(false)
         }
-    val (progress, setProgress) =
-        remember {
-            mutableFloatStateOf(0f)
-        }
+    // Keep the 20 Hz position out of the whole MiniPlayer composition. Only the indicator
+    // subtree reads this State; artwork, controls and surrounding navigation stay untouched.
+    val progressState = remember { mutableFloatStateOf(0f) }
     val (isCrossfading, setIsCrossfading) =
         remember {
             mutableStateOf(false)
         }
 
     val coroutineScope = rememberCoroutineScope()
-
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
-        label = "",
-    )
 
     val offsetX = remember { Animatable(initialValue = 0f) }
     val offsetY = remember { Animatable(0f) }
@@ -259,7 +249,7 @@ fun MiniPlayer(
                         } else {
                             0f
                         }
-                    setProgress(prog)
+                    progressState.floatValue = prog
                 }
             }
         job1.join()
@@ -395,18 +385,7 @@ fun MiniPlayer(
                             ) {
                                 if (isFlat) {
                                     // Progress rides a ring around the artwork: wavy while playing, flat when paused.
-                                    val ringStroke = Stroke(width = with(LocalDensity.current) { 3.dp.toPx() }, cap = StrokeCap.Round)
-                                    CircularWavyProgressIndicator(
-                                        progress = { animatedProgress },
-                                        modifier = Modifier.fillMaxSize(),
-                                        color = MaterialTheme.colorScheme.primary,
-                                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                        stroke = ringStroke,
-                                        trackStroke = ringStroke,
-                                        // A raw 0/1, never a tweened value: the node animates amplitude
-                                        // itself and drops new targets mid-animation (see WavySeekBar).
-                                        amplitude = { p -> if (p > 0f && isPlaying) 1f else 0f },
-                                    )
+                                    MiniPlayerArtworkProgress(progressState, isPlaying)
                                 }
                                 AsyncImage(
                                     model =
@@ -570,27 +549,16 @@ fun MiniPlayer(
                                 ).align(Alignment.BottomCenter),
                     ) {
                         LeftToRight {
-                            LinearProgressIndicator(
-                                progress = { animatedProgress },
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(1.dp)
-                                        .background(
-                                            color = Color.Transparent,
-                                            shape = RoundedCornerShape(4.dp),
-                                        ),
-                                color = textColor,
-                                trackColor = Color.Transparent,
-                                strokeCap = StrokeCap.Round,
-                                drawStopIndicator = {},
-                            )
+                            MiniPlayerLinearProgress(progressState, textColor)
                         }
                     }
                 }
             }
         }
     } else {
+        val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
+        val timelineState by sharedViewModel.timeline.collectAsStateWithLifecycle()
+        val formatState by sharedViewModel.format.collectAsStateWithLifecycle(initialValue = null)
         // Desktop bottom bar surface follows the theme (haze over content), so text and controls
         // use the theme foreground token instead of the artwork-luminance colour.
         val textColor = MaterialTheme.colorScheme.onBackground
@@ -598,20 +566,18 @@ fun MiniPlayer(
         // Crossfade cue: a label on the artist line, nothing on the bar itself. The Now Playing
         // screen cycles the track through hues for this, which on a 2dp hairline reads as a
         // rendering fault rather than as a transition.
-        // Head of the highlight that travels through the "Crossfading" label, 0..1. Runs
-        // unconditionally: putting it behind the crossfade check would restart the animation from
-        // zero each time the label appears, so the sweep would jump rather than continue.
-        val sweepTransition = rememberInfiniteTransition(label = "miniPlayerCrossfadeSweep")
-        val crossfadeSweep by sweepTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec =
-                infiniteRepeatable(
-                    animation = tween(3200, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart,
-                ),
-            label = "miniPlayerSweepHead",
-        )
+        val crossfadeSweep = if (isCrossfading && isVisible) {
+            val sweepTransition = rememberInfiniteTransition(label = "miniPlayerCrossfadeSweep")
+            val value by sweepTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(3200, easing = LinearEasing), RepeatMode.Restart),
+                label = "miniPlayerSweepHead",
+            )
+            value
+        } else {
+            0f
+        }
         val progressColor = textColor
 
         var isSliding by rememberSaveable {
@@ -1197,6 +1163,36 @@ fun MiniPlayer(
 
 private val VOLUME_POPUP_HEIGHT = 180.dp
 private val VOLUME_SLIDER_LENGTH = 96.dp
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MiniPlayerArtworkProgress(progress: State<Float>, isPlaying: Boolean) {
+    val animated = animateFloatAsState(progress.value, ProgressIndicatorDefaults.ProgressAnimationSpec, label = "miniArtworkProgress")
+    val ringStroke = Stroke(width = with(LocalDensity.current) { 3.dp.toPx() }, cap = StrokeCap.Round)
+    CircularWavyProgressIndicator(
+        progress = { animated.value },
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.primary,
+        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        stroke = ringStroke,
+        trackStroke = ringStroke,
+        amplitude = { p -> if (p > 0f && isPlaying) 1f else 0f },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MiniPlayerLinearProgress(progress: State<Float>, color: Color) {
+    val animated = animateFloatAsState(progress.value, ProgressIndicatorDefaults.ProgressAnimationSpec, label = "miniLinearProgress")
+    LinearProgressIndicator(
+        progress = { animated.value },
+        modifier = Modifier.fillMaxWidth().height(1.dp).background(Color.Transparent, RoundedCornerShape(4.dp)),
+        color = color,
+        trackColor = Color.Transparent,
+        strokeCap = StrokeCap.Round,
+        drawStopIndicator = {},
+    )
+}
 
 /**
  * The capsule player's progress bar: a real [Slider] so it can be dragged, drawn over a

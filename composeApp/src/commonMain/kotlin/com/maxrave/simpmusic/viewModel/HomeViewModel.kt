@@ -16,6 +16,7 @@ import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,6 +34,18 @@ import simpmusic.composeapp.generated.resources.music_video
 import simpmusic.composeapp.generated.resources.new_release
 import simpmusic.composeapp.generated.resources.song
 import simpmusic.composeapp.generated.resources.view_count
+
+internal data class HomeRefreshInputs(val location: String, val language: String, val cookie: String, val params: String?)
+
+internal fun homeRefreshInputs(
+    location: Flow<String>,
+    language: Flow<String>,
+    cookie: Flow<String>,
+    params: Flow<String?>,
+): Flow<HomeRefreshInputs> =
+    combine(location, language, cookie, params) { region, lang, account, selectedParams ->
+        HomeRefreshInputs(region, lang, account, selectedParams)
+    }.distinctUntilChanged()
 
 class HomeViewModel(
     private val dataStoreManager: DataStoreManager,
@@ -65,8 +78,6 @@ class HomeViewModel(
 
     val loading = MutableStateFlow<Boolean>(true)
     val loadingChart = MutableStateFlow<Boolean>(true)
-    private var regionCode: String = ""
-    private var language: String = ""
 
     private val _songEntity: MutableStateFlow<SongEntity?> = MutableStateFlow(null)
     val songEntity: StateFlow<SongEntity?> = _songEntity
@@ -91,79 +102,29 @@ class HomeViewModel(
     val homeBackground: StateFlow<String?> = _homeBackground
 
     init {
-        homeJob = Job()
         viewModelScope.launch {
             regionCodeChart.value = dataStoreManager.chartKey.first()
-            exploreChart(regionCodeChart.value ?: "ZZ")
-            language = dataStoreManager.getString(SELECTED_LANGUAGE).first()
-                ?: SUPPORTED_LANGUAGE.codes.first()
-            //  refresh when region change
-            val job1 =
-                launch {
-                    dataStoreManager.location.distinctUntilChanged().collect {
-                        regionCode = it
-                        getHomeItemList(params.value)
-                    }
+            // Combining the initial values emits once, rather than starting/cancelling four full
+            // Home requests as location, language, account and params each first arrive.
+            launch {
+                homeRefreshInputs(
+                    dataStoreManager.location,
+                    dataStoreManager.language,
+                    dataStoreManager.cookie,
+                    params,
+                ).collectLatest { inputs ->
+                    getHomeItemList(inputs.params)
+                    _accountInfo.emit(
+                        dataStoreManager.getString("AccountName").first() to
+                            dataStoreManager.getString("AccountThumbUrl").first(),
+                    )
                 }
-            //  refresh when language change
-            val job2 =
-                launch {
-                    dataStoreManager.language.distinctUntilChanged().collect {
-                        language = it
-                        getHomeItemList(params.value)
-                    }
+            }
+            launch {
+                homeItemList.collectLatest { list ->
+                    _mainHomeThumbnail.value = list.firstOrNull()?.contents?.firstOrNull()?.thumbnails?.lastOrNull()?.url
                 }
-            val job3 =
-                launch {
-                    dataStoreManager.cookie.distinctUntilChanged().collect {
-                        getHomeItemList(params.value)
-                        _accountInfo.emit(
-                            Pair(
-                                dataStoreManager.getString("AccountName").first(),
-                                dataStoreManager.getString("AccountThumbUrl").first(),
-                            ),
-                        )
-                    }
-                }
-            val job4 =
-                launch {
-                    params.collectLatest {
-                        getHomeItemList(it)
-                    }
-                }
-            val job5 =
-                launch {
-                    dataStoreManager
-                        .cookie
-                        .distinctUntilChanged()
-                        .collectLatest {
-                            if (it.isNotEmpty()) {
-                                Logger.w(tag, "Cookie changed, refreshing home")
-                                loading.value = true
-                                delay(1000) // To wait for the cookie to be saved properly
-                                getHomeItemList(params.value)
-                            }
-                        }
-                }
-            val job6 =
-                launch {
-                    homeItemList.collectLatest { list ->
-                        _mainHomeThumbnail.value =
-                            list
-                                .firstOrNull()
-                                ?.contents
-                                ?.firstOrNull()
-                                ?.thumbnails
-                                ?.lastOrNull()
-                                ?.url
-                    }
-                }
-            job1.join()
-            job2.join()
-            job3.join()
-            job4.join()
-            job5.join()
-            job6.join()
+            }
         }
     }
 
@@ -179,12 +140,6 @@ class HomeViewModel(
     fun getHomeItemList(params: String? = null) {
         loading.value = true
         _homeListState.value = ListState.LOADING
-        language =
-            runBlocking {
-                dataStoreManager.getString(SELECTED_LANGUAGE).first()
-                    ?: SUPPORTED_LANGUAGE.codes.first()
-            }
-        regionCode = runBlocking { dataStoreManager.location.first() }
         homeJob?.cancel()
         homeJob =
             viewModelScope.launch {
@@ -234,6 +189,7 @@ class HomeViewModel(
                             _chart.value = null
                         }
                     }
+                    loadingChart.value = false
                     when (newRelease) {
                         is Resource.Success -> {
                             _newRelease.value = newRelease.data ?: arrayListOf()
@@ -253,7 +209,6 @@ class HomeViewModel(
                         }
                     }
                     regionCodeChart.value = dataStoreManager.chartKey.first()
-                    Logger.d("HomeViewModel", "getHomeItemList: $result")
                     dataStoreManager.cookie.first().let {
                         if (it != "") {
                             _accountInfo.emit(

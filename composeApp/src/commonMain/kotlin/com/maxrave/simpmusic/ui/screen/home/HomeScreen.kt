@@ -63,6 +63,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -316,23 +317,6 @@ fun HomeScreen(
     val homeListState by viewModel.homeListState.collectAsStateWithLifecycle()
     val continuation by viewModel.continuation.collectAsStateWithLifecycle()
 
-    val shouldShowLogInAlert by viewModel.showLogInAlert.collectAsStateWithLifecycle()
-
-    val openAppTime by sharedViewModel.openAppTime.collectAsStateWithLifecycle()
-    val shareLyricsPermissions by sharedViewModel.shareSavedLyrics.collectAsStateWithLifecycle()
-
-    // Launch banner inputs. App.kt's own dialogs, its Now Playing sheet and whether the user has
-    // started using the app come down from App.kt; Home's dialogs are read where the banner is drawn.
-    val appDialogOpen = LocalAppDialogOpen.current
-    val nowPlayingOpen = LocalNowPlayingOpen.current
-    val userStarted by rememberUpdatedState(LocalUserStarted.current)
-    // Home's own lifecycle: RESUMED only while it is the screen in front (not mid-transition to another
-    // tab, not behind a system prompt). On Desktop STARTED means its window is showing.
-    val homeLifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    // The language part of the BCP 47 tag: Android's Locale.language still reports the legacy "in"
-    // for Indonesian and "iw" for Hebrew, while the config is keyed "id" and "he".
-    val language = Locale.current.toLanguageTag().substringBefore('-')
-
     val backgroundColor = MaterialTheme.colorScheme.background
     val isLightTheme = backgroundColor.luminance() > 0.5f
     // What is ACTUALLY painted behind this screen. The desktop shell wraps content in a rounded
@@ -356,7 +340,9 @@ fun HomeScreen(
     // leaving the tint as it was.
     val headerImage by viewModel.homeBackground.collectAsStateWithLifecycle()
     var headerImageFailed by remember(headerImage) { mutableStateOf(false) }
-    val networkLoader = rememberNetworkLoader(HttpClient(CIO))
+    val paletteClient = remember { HttpClient(CIO) }
+    DisposableEffect(paletteClient) { onDispose { paletteClient.close() } }
+    val networkLoader = rememberNetworkLoader(paletteClient)
     val dominantColorState =
         rememberDominantColorState(
             defaultColor = backgroundColor,

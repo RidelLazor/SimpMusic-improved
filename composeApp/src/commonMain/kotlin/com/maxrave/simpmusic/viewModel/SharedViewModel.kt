@@ -150,9 +150,6 @@ class SharedViewModel(
     private val cacheRepository: CacheRepository,
     private val discordRepository: DiscordRepository,
 ) : BaseViewModel() {
-    var isFirstLiked: Boolean = false
-    var isFirstMiniplayer: Boolean = false
-    var isFirstSuggestions: Boolean = false
     var showedUpdateDialog: Boolean = false
 
     private val appIdentity: AppIdentity by inject()
@@ -168,8 +165,6 @@ class SharedViewModel(
     private var _sleepTimerState = MutableStateFlow(SleepTimerState(false, 0))
     val sleepTimerState: StateFlow<SleepTimerState> = _sleepTimerState
 
-    private var regionCode: String? = null
-    private var language: String? = null
 
     private var _format: MutableStateFlow<NewFormatEntity?> = MutableStateFlow(null)
     val format: SharedFlow<NewFormatEntity?> = _format.asSharedFlow()
@@ -296,7 +291,7 @@ class SharedViewModel(
     }
 
     val openAppTime: StateFlow<Int> = dataStoreManager.openAppTime.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), 0)
-    private val _shareSavedLyrics: MutableStateFlow<Boolean> = MutableStateFlow(true)
+    private val _shareSavedLyrics: MutableStateFlow<Boolean> = MutableStateFlow(false)
     val shareSavedLyrics: StateFlow<Boolean> get() = _shareSavedLyrics
 
     private val lyricsRequest = LatestLyricsRequest(viewModelScope)
@@ -384,17 +379,6 @@ class SharedViewModel(
 //            controllerStateJob.join()
         }
 
-        runBlocking {
-            dataStoreManager.getString("miniplayer_guide").first().let {
-                isFirstMiniplayer = it != STATUS_DONE
-            }
-            dataStoreManager.getString("suggest_guide").first().let {
-                isFirstSuggestions = it != STATUS_DONE
-            }
-            dataStoreManager.getString("liked_guide").first().let {
-                isFirstLiked = it != STATUS_DONE
-            }
-        }
         viewModelScope.launch {
             mediaPlayerHandler.nowPlayingState
                 .distinctUntilChangedBy {
@@ -1200,11 +1184,6 @@ class SharedViewModel(
         Logger.w("Check onCleared", "onCleared")
     }
 
-    fun getLocation() {
-        regionCode = runBlocking { dataStoreManager.location.first() }
-        language = runBlocking { dataStoreManager.getString(SELECTED_LANGUAGE).first() }
-    }
-
     private fun checkAllDownloadingLocalPlaylists() {
         viewModelScope.launch {
             localPlaylistRepository.getAllDownloadingLocalPlaylists().collectLatest { playlists ->
@@ -1553,10 +1532,7 @@ class SharedViewModel(
         }
 
         val shouldSendLyricsToSimpMusic =
-            runBlocking {
-                dataStoreManager.helpBuildLyricsDatabase.first() == TRUE
-            } &&
-                lyricsProvider != LyricsProvider.SIMPMUSIC
+            _shareSavedLyrics.value && lyricsProvider != LyricsProvider.SIMPMUSIC
         if (_nowPlayingState.value?.songEntity?.videoId == videoId) {
             val track = _nowPlayingState.value?.track
             when (isTranslatedLyrics) {
@@ -1751,25 +1727,15 @@ class SharedViewModel(
                     LyricsProvider.SIMPMUSIC,
                 )
                 // Some older SimpMusic rich-sync copies inserted spaces between syllables.
-                // First compare timed BetterLyrics fragments. If that reference is unavailable or
-                // mismatched, use LRCLIB only as a strictly matched word-boundary guide; never import
-                // its timestamps. Keep the original unchanged when the evidence is ambiguous.
+                // Compare against BetterLyrics only for the selected default provider. Keep the
+                // already-displayed SimpMusic data if the reference fails or differs in any fragment.
                 val repaired =
                     if (data.syncType == "RICH_SYNCED" && dataStoreManager.lyricsProvider.first() == DataStoreManager.SIMPMUSIC) {
-                        val better = withTimeoutOrNull(8_000L) {
+                        withTimeoutOrNull(8_000L) {
                             val result = lyricsCanvasRepository.getBetterLyrics(artist.orEmpty(), song.title, duration).firstOrNull()
                             val reference = result?.data
                             if (result is Resource.Success && reference != null && !reference.isDeleted(videoId, LyricsProvider.BETTER_LYRICS)) {
                                 reconcileSimpMusicRichSync(data, reference)
-                            } else {
-                                null
-                            }
-                        }
-                        better ?: withTimeoutOrNull(8_000L) {
-                            val result = lyricsCanvasRepository.getLrclibLyricsData(artist.orEmpty(), song.title, duration).firstOrNull()
-                            val reference = result?.data
-                            if (result is Resource.Success && reference != null && !reference.isDeleted(videoId, LyricsProvider.LRCLIB)) {
-                                restoreRichSyncWordBoundaries(data, reference)
                             } else {
                                 null
                             }

@@ -267,7 +267,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        viewModel.getLocation()
 
         setContent {
             App(viewModel)
