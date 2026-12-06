@@ -87,6 +87,9 @@ android {
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".polebetter"
+            versionNameSuffix = "-better-preview"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
