@@ -53,4 +53,15 @@ class BackingVocalsTest {
         assertEquals("terima", result.words.richSyncText())
         assertEquals(listOf(1000L, 1200L), result.words.map { it.startTimeMs })
     }
+    @Test fun inlineBackingKeepsLeadAndEchoAsSeparateTimedText() {
+        val parsed = parseRichSyncWords(
+            "<00:01.00>Dinda <00:01.30>jangan <00:01.60>marah-marah <00:02.50>(Dinda <00:02.70>jangan <00:03.00>marah)",
+            "1000", "4000",
+        )!!
+        val (lead, backing) = splitRichBackingVocal(parsed)!!
+        assertEquals("Dinda jangan marah-marah", lead.words.richSyncText())
+        assertEquals("Dinda jangan marah", backing.words.richSyncText())
+        assertEquals(2500L, lead.lineEndTimeMs)
+        assertEquals(listOf(2500L, 2700L, 3000L), backing.words.map { it.startTimeMs })
+    }
 }

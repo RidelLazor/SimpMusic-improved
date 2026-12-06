@@ -689,60 +689,65 @@ fun LyricsView(
                                     val split = remember(parsedLine, isBacking) {
                                         if (isBacking) null else splitRichBackingVocal(parsedLine)
                                     }
-                                    RichSyncLyricsLineItem(
-                                        parsedLine = split?.first ?: parsedLine,
-                                        translatedWords = translatedWords,
-                                        romanizedWords = romanizedWords,
-                                        currentTimeMs = current.current - lyricsOffsetMs,
-                                        isCurrent = isActiveLine,
-                                        heldAsComplete = isHeldLyric && index !in overlappingLineIndexes,
-                                        customFontSize = if (isBacking) 18.sp else if (appleStyle) AppleMusicLyricFontSize else null,
-                                        glow = if (appleStyle && isActiveLine) AppleMusicActiveLineGlow else null,
-                                        pendingColorOverride = if (appleStyle) AppleMusicPendingWordColor else null,
-                                        translatedColorOverride = if (appleStyle) AppleMusicTranslatedColor else null,
-                                        translatedStyleOverride =
-                                            if (appleStyle) {
-                                                typo().bodyMedium.copy(
-                                                    fontSize = AppleMusicSubLineFontSize,
-                                                    lineHeight = AppleMusicSubLineHeight,
-                                                )
-                                            } else {
-                                                null
-                                            },
-                                        customPadding = if (appleStyle) AppleMusicLyricGap else 12.dp,
-                                        topPadding = if (isBacking) 2.dp else null,
-                                        bottomPadding = if (hasFollowingBacking || split != null) 0.dp else null,
-                                        wrappedLineSpacing = if (appleStyle) AppleMusicWrappedLineSpacing else 0.dp,
-                                        // Apple takes its click from the wrapper Column below, which
-                                        // covers the translation too; a click here as well would put
-                                        // a second, smaller target on top of it.
-                                        modifier =
-                                            if (appleStyle) {
-                                                Modifier
-                                            } else {
-                                                Modifier.clickable {
-                                                    onLineClick(line.startTimeMs.toFloat() * 100 / timeLine.value.total)
-                                                }
-                                            },
-                                    )
-                                    if (split != null) {
-                                        val inlineBackingScale by animateFloatAsState(
-                                            targetValue = if (isActiveLine && current.current - lyricsOffsetMs >= split.second.words.first().startTimeMs) 1f else 0.96f,
-                                            animationSpec = tween(240, easing = FastOutSlowInEasing),
-                                            label = "inlineBackingVocalPop",
-                                        )
+                                    // The lead and inline backing vocal must share a measured vertical
+                                    // layout. renderLine is hosted by a Box; emitting them as siblings
+                                    // there draws both at the same origin and overlaps the lyrics.
+                                    Column(modifier = Modifier.fillMaxWidth()) {
                                         RichSyncLyricsLineItem(
-                                            modifier = Modifier.graphicsLayer { scaleX = inlineBackingScale; scaleY = inlineBackingScale },
-                                            parsedLine = split.second,
-                                            translatedWords = null,
+                                            parsedLine = split?.first ?: parsedLine,
+                                            translatedWords = translatedWords,
+                                            romanizedWords = romanizedWords,
                                             currentTimeMs = current.current - lyricsOffsetMs,
                                             isCurrent = isActiveLine,
-                                            customFontSize = 18.sp,
-                                            customPadding = if (appleStyle) AppleMusicLyricGap else 12.dp,
-                                            topPadding = 2.dp,
+                                            heldAsComplete = isHeldLyric && index !in overlappingLineIndexes,
+                                            customFontSize = if (isBacking) 18.sp else if (appleStyle) AppleMusicLyricFontSize else null,
                                             glow = if (appleStyle && isActiveLine) AppleMusicActiveLineGlow else null,
                                             pendingColorOverride = if (appleStyle) AppleMusicPendingWordColor else null,
+                                            translatedColorOverride = if (appleStyle) AppleMusicTranslatedColor else null,
+                                            translatedStyleOverride =
+                                                if (appleStyle) {
+                                                    typo().bodyMedium.copy(
+                                                        fontSize = AppleMusicSubLineFontSize,
+                                                        lineHeight = AppleMusicSubLineHeight,
+                                                    )
+                                                } else {
+                                                    null
+                                                },
+                                            customPadding = if (appleStyle) AppleMusicLyricGap else 12.dp,
+                                            topPadding = if (isBacking) 2.dp else null,
+                                            bottomPadding = if (hasFollowingBacking || split != null) 0.dp else null,
+                                            wrappedLineSpacing = if (appleStyle) AppleMusicWrappedLineSpacing else 0.dp,
+                                            // Apple takes its click from the wrapper Column below, which
+                                            // covers the translation too; a click here as well would put
+                                            // a second, smaller target on top of it.
+                                            modifier =
+                                                if (appleStyle) {
+                                                    Modifier
+                                                } else {
+                                                    Modifier.clickable {
+                                                        onLineClick(line.startTimeMs.toFloat() * 100 / timeLine.value.total)
+                                                    }
+                                                },
                                         )
+                                        if (split != null) {
+                                            val inlineBackingScale by animateFloatAsState(
+                                                targetValue = if (isActiveLine && current.current - lyricsOffsetMs >= split.second.words.first().startTimeMs) 1f else 0.96f,
+                                                animationSpec = tween(240, easing = FastOutSlowInEasing),
+                                                label = "inlineBackingVocalPop",
+                                            )
+                                            RichSyncLyricsLineItem(
+                                                modifier = Modifier.graphicsLayer { scaleX = inlineBackingScale; scaleY = inlineBackingScale },
+                                                parsedLine = split.second,
+                                                translatedWords = null,
+                                                currentTimeMs = current.current - lyricsOffsetMs,
+                                                isCurrent = isActiveLine,
+                                                customFontSize = 18.sp,
+                                                customPadding = if (appleStyle) AppleMusicLyricGap else 12.dp,
+                                                topPadding = 2.dp,
+                                                glow = if (appleStyle && isActiveLine) AppleMusicActiveLineGlow else null,
+                                                pendingColorOverride = if (appleStyle) AppleMusicPendingWordColor else null,
+                                            )
+                                        }
                                     }
                                 } else if (appleStyle) {
                                     // Parsing failed — fall back to a plain line, but still the
