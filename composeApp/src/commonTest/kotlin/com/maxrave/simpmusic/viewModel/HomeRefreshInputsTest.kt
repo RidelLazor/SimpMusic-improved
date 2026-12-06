@@ -37,5 +37,6 @@ class HomeRefreshInputsTest {
         assertNull(withTimeoutOrNull(100) { seen.receive() })
         job.cancel()
         seen.close()
+        Unit // JUnit requires a void-returning test method.
     }
 }
