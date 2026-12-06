@@ -71,11 +71,11 @@ fun MiniPlayerRoot(
     val hasTrack = nowPlayingData.nowPlayingTitle.isNotBlank()
 
     Surface(
-        modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+        modifier = Modifier.fillMaxSize(),
         color = Color(0xFF1C1C1E),
         shape = RoundedCornerShape(12.dp),
     ) {
-        Box(modifier = Modifier.fillMaxWidth().wrapContentHeight()) {
+        Box(modifier = Modifier.fillMaxSize()) {
             if (!hasTrack) {
                 // Show empty state
                 EmptyMiniPlayerState()

@@ -27,6 +27,7 @@ import org.jetbrains.compose.resources.painterResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.circle_app_icon
 import java.awt.Dimension
+import java.awt.GraphicsEnvironment
 import java.util.prefs.Preferences
 
 /**
@@ -51,23 +52,33 @@ fun MiniPlayerWindow(
 
     // Minimum size constraints
     val minWidth = 200f
-    val minHeight = 56f
+    val minHeight = 100f
 
     // Load saved position or use default (with minimum constraints)
     val savedX = prefs.getFloat("windowX", Float.NaN)
     val savedY = prefs.getFloat("windowY", Float.NaN)
-    val savedWidth = prefs.getFloat("windowWidth", 400f).coerceAtLeast(minWidth)
-    val savedHeight = prefs.getFloat("windowHeight", 56f).coerceAtLeast(minHeight)
+    val savedWidth = safeMiniPlayerDimension(prefs.getFloat("windowWidth", 400f), 400f, minWidth)
+    val savedHeight = safeMiniPlayerDimension(prefs.getFloat("windowHeight", 110f), 110f, minHeight)
+    val screens = remember {
+        runCatching {
+            GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.map { device ->
+                val bounds = device.defaultConfiguration.bounds
+                MiniPlayerScreen(bounds.x, bounds.y, bounds.width, bounds.height)
+            }
+        }.getOrDefault(emptyList())
+    }
+    val savedPositionVisible = miniPlayerPositionVisible(savedX, savedY, savedWidth, savedHeight, screens)
+    val isWindows = remember { System.getProperty("os.name", "").startsWith("Windows", ignoreCase = true) }
 
     var windowState by remember {
         mutableStateOf(
             WindowState(
                 placement = WindowPlacement.Floating,
                 position =
-                    if (savedX.isNaN() || savedY.isNaN()) {
+                    if (!savedPositionVisible) {
                         WindowPosition(Alignment.BottomEnd)
                     } else {
-                        WindowPosition(savedX.coerceAtLeast(0f).dp, savedY.coerceAtLeast(0f).dp)
+                        WindowPosition(savedX.dp, savedY.dp)
                     },
                 size = DpSize(savedWidth.coerceAtLeast(0f).dp, savedHeight.coerceAtLeast(0f).dp),
             ),
@@ -92,7 +103,9 @@ fun MiniPlayerWindow(
         icon = painterResource(Res.drawable.circle_app_icon),
         alwaysOnTop = true,
         undecorated = true,
-        transparent = true,
+        // Per-pixel transparent AWT/Skia windows can fail to render on Windows GPUs.
+        // Keep the same frameless UI, but use an opaque surface there as a safe fallback.
+        transparent = !isWindows,
         resizable = true,
         state = windowState,
         onKeyEvent = { keyEvent ->
