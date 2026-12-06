@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
@@ -259,7 +260,9 @@ internal fun buildDisplayLines(
     val inserted = mutableSetOf<Int>()
     source.forEachIndexed { index, line ->
         out += line
-        val nextStartMs = source.getOrNull(index + 1)?.startTimeMs?.toLongOrNull() ?: return@forEachIndexed
+        val next = source.getOrNull(index + 1) ?: return@forEachIndexed
+        if (backingVocalText(next.words) != null) return@forEachIndexed
+        val nextStartMs = next.startTimeMs.toLongOrNull() ?: return@forEachIndexed
         // Start the dots three seconds into the last timed fragment, without interrupting
         // its own animation. They run until the next lyric starts, even over a sustained note.
         val lastWordStartMs =
@@ -574,7 +577,13 @@ fun LyricsView(
     // A synthetic dots row must not push the preceding lyric out of view. That lyric
     // keeps its own animation while its timing is active, then stays visible as completed.
     val heldLyricIndex = heldLyricIndexDuringInterlude(currentLineIndex, displayLines.interludeIndices)
-    val scrollLineIndex = listOfNotNull(heldLyricIndex, overlappingLineIndexes.minOrNull()).minOrNull() ?: currentLineIndex
+    val backingParents = remember(displayLines) {
+        displayLines.lines.indices.mapNotNull { index ->
+            backingVocalParent(displayLines.lines, index, displayLines.interludeIndices)?.let { index to it }
+        }.toMap()
+    }
+    val backingAnchor = backingParents[currentLineIndex]
+    val scrollLineIndex = listOfNotNull(heldLyricIndex, overlappingLineIndexes.minOrNull(), backingAnchor).minOrNull() ?: currentLineIndex
     LaunchedEffect(scrollLineIndex, lyricsData.lyrics.syncType, appleStyle, stagger) {
         if (scrollLineIndex > -1 &&
             (lyricsData.lyrics.syncType == "LINE_SYNCED" || lyricsData.lyrics.syncType == "RICH_SYNCED")
@@ -611,6 +620,8 @@ fun LyricsView(
                 // begins close enough to the line before it that it would otherwise pick up that
                 // line's translation and print it under the dots.
                 val isInterlude = index in displayLines.interludeIndices
+                val isBacking = index in backingParents
+                val hasFollowingBacking = backingParents[index + 1] == index
                 // Translated lyrics: synced -> precomputed map by line index, unsynced -> by index.
                 val translatedWords =
                     when {
@@ -633,7 +644,7 @@ fun LyricsView(
                         line.startTimeMs.toLongOrNull()?.let { start -> end > start }
                     } == true
                     val isHeldLyric = index == heldLyricIndex
-                    val isActiveLine = isHeldLyric || index in overlappingLineIndexes ||
+                    val isActiveLine = isHeldLyric || index in overlappingLineIndexes || backingAnchor == index ||
                         (index == currentLineIndex && (overlappingLineIndexes.isEmpty() || !validEnd))
                     val distanceFromCurrent = if (isActiveLine || currentLineIndex < 0) 0 else index - currentLineIndex
 
@@ -655,6 +666,13 @@ fun LyricsView(
                             }
                         }
 
+                    val backingScale by animateFloatAsState(
+                        targetValue = if (!isBacking || isActiveLine || allLinesCurrent) 1f else 0.96f,
+                        animationSpec = tween(240, easing = FastOutSlowInEasing),
+                        label = "backingVocalPop",
+                    )
+                    val displayWords = if (isBacking) backingVocalText(words) ?: words else words
+                    val plainParts = if (!isBacking) splitTrailingBackingVocal(displayWords) else null
                     val renderLine: @Composable () -> Unit = {
                         when {
                             // Rich sync: parse and use RichSyncLyricsLineItem
@@ -662,7 +680,7 @@ fun LyricsView(
                                 val parsedLine =
                                     remember(words, line.startTimeMs, line.endTimeMs) {
                                         val result = parseRichSyncWords(words, line.startTimeMs, line.endTimeMs)
-                                        result
+                                        if (isBacking && result != null) unwrapRichBackingVocal(result) else result
                                     }
 
                                 if (parsedLine != null) {
@@ -670,14 +688,17 @@ fun LyricsView(
                                     // already what Apple does with a rich-synced line, so there is
                                     // nothing to re-implement — only the focus treatment differs,
                                     // and that is applied by the wrapper below.
+                                    val split = remember(parsedLine, isBacking) {
+                                        if (isBacking) null else splitRichBackingVocal(parsedLine)
+                                    }
                                     RichSyncLyricsLineItem(
-                                        parsedLine = parsedLine,
+                                        parsedLine = split?.first ?: parsedLine,
                                         translatedWords = translatedWords,
                                         romanizedWords = romanizedWords,
                                         currentTimeMs = current.current - lyricsOffsetMs,
                                         isCurrent = isActiveLine,
                                         heldAsComplete = isHeldLyric && index !in overlappingLineIndexes,
-                                        customFontSize = if (appleStyle) AppleMusicLyricFontSize else null,
+                                        customFontSize = if (isBacking) 18.sp else if (appleStyle) AppleMusicLyricFontSize else null,
                                         glow = if (appleStyle && isActiveLine) AppleMusicActiveLineGlow else null,
                                         pendingColorOverride = if (appleStyle) AppleMusicPendingWordColor else null,
                                         translatedColorOverride = if (appleStyle) AppleMusicTranslatedColor else null,
@@ -691,6 +712,8 @@ fun LyricsView(
                                                 null
                                             },
                                         customPadding = if (appleStyle) AppleMusicLyricGap else 12.dp,
+                                        topPadding = if (isBacking) 2.dp else null,
+                                        bottomPadding = if (hasFollowingBacking || split != null) 0.dp else null,
                                         wrappedLineSpacing = if (appleStyle) AppleMusicWrappedLineSpacing else 0.dp,
                                         // Apple takes its click from the wrapper Column below, which
                                         // covers the translation too; a click here as well would put
@@ -704,13 +727,29 @@ fun LyricsView(
                                                 }
                                             },
                                     )
+                                    if (split != null) {
+                                        RichSyncLyricsLineItem(
+                                            parsedLine = split.second,
+                                            translatedWords = null,
+                                            currentTimeMs = current.current - lyricsOffsetMs,
+                                            isCurrent = isActiveLine,
+                                            customFontSize = 18.sp,
+                                            customPadding = if (appleStyle) AppleMusicLyricGap else 12.dp,
+                                            topPadding = 2.dp,
+                                            glow = if (appleStyle && isActiveLine) AppleMusicActiveLineGlow else null,
+                                            pendingColorOverride = if (appleStyle) AppleMusicPendingWordColor else null,
+                                        )
+                                    }
                                 } else if (appleStyle) {
                                     // Parsing failed — fall back to a plain line, but still the
                                     // Apple-shaped one, or a single unparsable line would render
                                     // at a different size than every line around it.
                                     AppleMusicLyricsLineItem(
-                                        originalWords = words,
+                                        originalWords = plainParts?.first ?: displayWords,
                                         translatedWords = translatedWords,
+                                        backingWords = plainParts?.second,
+                                        isBacking = isBacking,
+                                        hasFollowingBacking = hasFollowingBacking,
                                         // Same clause as the line-synced branch below, and it has to
                                         // be here too: [allLinesCurrent] already lifts this line's
                                         // opacity to full through appleMusicLyricFocus, so without it
@@ -721,8 +760,11 @@ fun LyricsView(
                                 } else {
                                     // Fallback to regular line item if parsing fails
                                     LyricsLineItem(
-                                        originalWords = words,
+                                        originalWords = plainParts?.first ?: displayWords,
                                         translatedWords = translatedWords,
+                                        backingWords = plainParts?.second,
+                                        isBacking = isBacking,
+                                        hasFollowingBacking = hasFollowingBacking,
                                         isBold = index <= currentLineIndex,
                                         isCurrent = isActiveLine,
                                         romanizedWords = romanizedWords,
@@ -738,8 +780,11 @@ fun LyricsView(
                             // Line sync or unsynced
                             appleStyle -> {
                                 AppleMusicLyricsLineItem(
-                                    originalWords = words,
+                                    originalWords = plainParts?.first ?: displayWords,
                                     translatedWords = translatedWords,
+                                    backingWords = plainParts?.second,
+                                    isBacking = isBacking,
+                                    hasFollowingBacking = hasFollowingBacking,
                                     romanizedWords = romanizedWords,
                                     // Strictly the sung line — NOT Classic's `|| syncType != LINE_SYNCED`.
                                     // That clause keys off syncType, which lit every line of a
@@ -747,18 +792,21 @@ fun LyricsView(
                                     // [allLinesCurrent] is the narrow version: it fires only when the
                                     // timestamps genuinely cannot order anything, i.e. an unsynced
                                     // sheet, where every line being current is the wanted result.
-                                    isCurrent = index == currentLineIndex || allLinesCurrent,
+                                    isCurrent = isActiveLine || allLinesCurrent,
                                 )
                             }
 
                             // Line sync or unsynced: use existing LyricsLineItem
                             else -> {
                                 LyricsLineItem(
-                                    originalWords = words,
+                                    originalWords = plainParts?.first ?: displayWords,
                                     translatedWords = translatedWords,
+                                    backingWords = plainParts?.second,
+                                    isBacking = isBacking,
+                                    hasFollowingBacking = hasFollowingBacking,
                                     romanizedWords = romanizedWords,
                                     isBold = index <= currentLineIndex || lyricsData.lyrics.syncType != "LINE_SYNCED",
-                                    isCurrent = index == currentLineIndex || lyricsData.lyrics.syncType != "LINE_SYNCED",
+                                    isCurrent = isActiveLine || lyricsData.lyrics.syncType != "LINE_SYNCED",
                                     modifier =
                                         Modifier
                                             .clickable(enabled = lyricsData.lyrics.syncType == "LINE_SYNCED") {
@@ -769,6 +817,7 @@ fun LyricsView(
                         }
                     }
 
+                    Box(Modifier.graphicsLayer { scaleX = backingScale; scaleY = backingScale }) {
                     if (appleStyle) {
                         // The whole wrapper is the tap target — original line AND translation — the
                         // way AMLL's .lyricLineWrapper is, rather than each Text separately. The
@@ -828,6 +877,7 @@ fun LyricsView(
                     } else {
                         renderLine()
                     }
+                    }
                 }
             }
             footerContent?.let { footer ->
@@ -867,6 +917,9 @@ fun LyricsLineItem(
     // Between the original and the translation, never in place of either: the point is to read the
     // original script AND know how to say it. Null when romanization is off for this language.
     romanizedWords: String? = null,
+    backingWords: String? = null,
+    isBacking: Boolean = false,
+    hasFollowingBacking: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     // Both halves live INSIDE the Crossfade. They did not before: the large one was in here and the
@@ -882,13 +935,17 @@ fun LyricsLineItem(
         Column(
             modifier = modifier,
         ) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(if (isBacking) 2.dp else 12.dp))
             LyricText(
                 text = originalWords,
                 modifier = Modifier.fillMaxWidth(),
-                style = if (bold) typo().headlineLarge else typo().headlineMedium,
+                style = if (isBacking) typo().headlineMedium.copy(fontSize = 18.sp) else if (bold) typo().headlineLarge else typo().headlineMedium,
                 color = if (bold && isCurrent) Color.White else DimOriginalColor,
             )
+            if (backingWords != null) {
+                LyricText(text = backingWords, alignmentText = originalWords, modifier = Modifier.fillMaxWidth(),
+                    style = typo().headlineMedium.copy(fontSize = 18.sp), color = if (isCurrent) Color.White else DimOriginalColor)
+            }
             if (romanizedWords != null) {
                 LyricText(
                     text = romanizedWords,
@@ -910,7 +967,7 @@ fun LyricsLineItem(
                     color = if (bold && isCurrent) Color.Yellow else DimTranslatedColor,
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(if (hasFollowingBacking) 0.dp else 12.dp))
         }
     }
 }
@@ -971,6 +1028,8 @@ fun RichSyncLyricsLineItem(
     heldAsComplete: Boolean = false,
     customFontSize: TextUnit? = null,
     customPadding: Dp = 12.dp,
+    topPadding: Dp? = null,
+    bottomPadding: Dp? = null,
     // Null for the Classic renderer, so nothing about it changes. The Apple Music style passes a
     // bloom here for the line being sung — applied per WORD rather than per line, because in a
     // rich-synced line only the words already sung are lit.
@@ -1009,7 +1068,7 @@ fun RichSyncLyricsLineItem(
     Column(
         modifier = modifier,
     ) {
-        Spacer(modifier = Modifier.height(customPadding))
+        Spacer(modifier = Modifier.height(topPadding ?: customPadding))
 
         // Word order follows the original; subtitles share its edge but keep their own reading direction.
         CompositionLocalProvider(LocalLayoutDirection provides lineDirection) {
@@ -1089,7 +1148,7 @@ fun RichSyncLyricsLineItem(
             )
         }
 
-        Spacer(modifier = Modifier.height(customPadding))
+        Spacer(modifier = Modifier.height(bottomPadding ?: customPadding))
     }
 }
 
