@@ -36,14 +36,15 @@ class BackingVocalsTest {
         assertEquals(2000L, lead.lineEndTimeMs)
         assertEquals(3000L, backing.lineEndTimeMs)
     }
-    @Test fun dotsNeverSeparateLeadAndBacking() {
+    @Test fun dotsRemainTimedBeforeDelayedBacking() {
         val rows = listOf(
             Line(startTimeMs = "1000", endTimeMs = "9000", words = "<00:01.00>lead"),
             Line(startTimeMs = "8000", endTimeMs = "9500", words = "<00:08.00>(echo)"),
         )
         val display = buildDisplayLines(rows, "RICH_SYNCED")
-        assertEquals(rows, display.lines)
-        assertEquals(emptySet(), display.interludeIndices)
+        assertEquals(setOf(1), display.interludeIndices)
+        assertEquals(0, backingVocalParent(display.lines, 2, display.interludeIndices))
+        assertEquals(setOf(0, 1), activeRichLineIndexes(display.lines, 5000))
     }
 
     @Test fun unwrapDoesNotLoseSyllableTiming() {
