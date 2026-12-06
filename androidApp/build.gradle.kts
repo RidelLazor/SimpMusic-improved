@@ -87,6 +87,9 @@ android {
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".polenav"
+            versionNameSuffix = "-nav-preview"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
