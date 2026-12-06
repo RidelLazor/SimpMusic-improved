@@ -248,20 +248,28 @@ fun AppleMusicLyricsLineItem(
     // translation, since both are secondary to the lyric itself and a second size at this scale
     // would just look like a mistake.
     romanizedWords: String? = null,
+    backingWords: String? = null,
+    isBacking: Boolean = false,
+    hasFollowingBacking: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        Spacer(modifier = Modifier.height(AppleMusicLyricGap))
+        Spacer(modifier = Modifier.height(if (isBacking) 2.dp else AppleMusicLyricGap))
         LyricText(
             text = originalWords,
             modifier = Modifier.fillMaxWidth(),
             color = if (isCurrent) Color.White else AppleMusicInactiveLineColor,
             style =
                 typo().headlineLarge.copy(
-                    fontSize = AppleMusicLyricFontSize,
-                    lineHeight = AppleMusicLyricLineHeight,
+                    fontSize = if (isBacking) 18.sp else AppleMusicLyricFontSize,
+                    lineHeight = if (isBacking) 24.sp else AppleMusicLyricLineHeight,
                 ),
         )
+        if (backingWords != null) {
+            LyricText(text = backingWords, alignmentText = originalWords, modifier = Modifier.fillMaxWidth(),
+                style = typo().headlineLarge.copy(fontSize = 18.sp, lineHeight = 24.sp),
+                color = if (isCurrent) Color.White else AppleMusicInactiveLineColor)
+        }
         if (romanizedWords != null) {
             Spacer(modifier = Modifier.height(AppleMusicMainToSubGap))
             LyricText(
@@ -295,6 +303,6 @@ fun AppleMusicLyricsLineItem(
                 color = if (isCurrent) AppleMusicTranslatedColor else AppleMusicInactiveLineColor,
             )
         }
-        Spacer(modifier = Modifier.height(AppleMusicLyricGap))
+        Spacer(modifier = Modifier.height(if (hasFollowingBacking) 0.dp else AppleMusicLyricGap))
     }
 }
