@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.maxrave.domain.mediaservice.handler.ControlState
@@ -141,20 +142,30 @@ fun PlayerControlLayout(
                 contentAlignment = Alignment.Center,
             ) {
                 Crossfade(targetState = controllerState.isPlaying) { isPlaying ->
-                    if (!isPlaying) {
+                    if (isSmallSize || plainPlayPause) {
                         Icon(
-                            imageVector = if (plainPlayPause) SimpIcons.PlayArrow else SimpIcons.PlayCircle,
+                            imageVector = if (isPlaying) {
+                                if (plainPlayPause) SimpIcons.Pause else SimpIcons.PauseCircle
+                            } else {
+                                if (plainPlayPause) SimpIcons.PlayArrow else SimpIcons.PlayCircle
+                            },
                             tint = contentColor,
                             contentDescription = "",
                             modifier = Modifier.size(bigIcon.first),
                         )
                     } else {
-                        Icon(
-                            imageVector = if (plainPlayPause) SimpIcons.Pause else SimpIcons.PauseCircle,
-                            tint = contentColor,
-                            contentDescription = "",
-                            modifier = Modifier.size(bigIcon.first),
-                        )
+                        // The main transport is a tactile disc, distinct from the other actions.
+                        Box(
+                            modifier = Modifier.size(68.dp).clip(CircleShape).background(contentColor),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (isPlaying) SimpIcons.Pause else SimpIcons.PlayArrow,
+                                tint = if (contentColor.luminance() > 0.5f) Color.Black else Color.White,
+                                contentDescription = "",
+                                modifier = Modifier.size(34.dp),
+                            )
+                        }
                     }
                 }
             }

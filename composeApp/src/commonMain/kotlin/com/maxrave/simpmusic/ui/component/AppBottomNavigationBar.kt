@@ -170,7 +170,7 @@ internal fun FlatTabBar(
     collapsedContent: (@Composable () -> Unit)? = null,
 ) {
     val capsuleColor = MaterialTheme.colorScheme.surfaceContainer
-    val indicatorColor = MaterialTheme.colorScheme.primaryContainer
+    val indicatorColor = MaterialTheme.colorScheme.primary
     val tabWidth = flatTabWidth(tabs.size, availableWidth)
     val fullWidth = tabWidth * tabs.size + CapsuleInset * 2
     val selectedPosition = tabs.indexOfFirst { it.ordinal == selectedIndex }
@@ -191,7 +191,7 @@ internal fun FlatTabBar(
                 .height(FlatBarHeight)
                 .width(fullWidth)
                 // Also what cuts the full-width tabs down to the surface while the bar is folding.
-                .clip(RoundedCornerShape(FlatBarHeight / 2))
+                .clip(RoundedCornerShape(20.dp))
                 .background(capsuleColor),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -232,7 +232,7 @@ internal fun FlatTabBar(
                             Modifier
                                 .offset(x = indicatorOffset)
                                 .size(width = tabWidth, height = FlatIndicatorHeight)
-                                .clip(RoundedCornerShape(FlatIndicatorHeight / 2))
+                                .clip(RoundedCornerShape(16.dp))
                                 .background(indicatorColor),
                     )
                 }
@@ -241,7 +241,7 @@ internal fun FlatTabBar(
                         val selected = position == activePosition
                         val contentColor =
                             if (selected) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
+                                MaterialTheme.colorScheme.onPrimary
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             }
@@ -250,7 +250,7 @@ internal fun FlatTabBar(
                                 Modifier
                                     .width(tabWidth)
                                     .fillMaxHeight()
-                                    .clip(RoundedCornerShape(FlatIndicatorHeight / 2))
+                                    .clip(RoundedCornerShape(16.dp))
                                     .clickable { onTabSelected(screen) },
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
@@ -288,10 +288,10 @@ internal fun FlatSearchButton(
         modifier =
             modifier
                 .size(FlatIndicatorHeight)
-                .clip(CircleShape)
+                .clip(RoundedCornerShape(18.dp))
                 .background(
                     if (selected) {
-                        MaterialTheme.colorScheme.primaryContainer
+                        MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.surfaceContainer
                     },
@@ -301,7 +301,7 @@ internal fun FlatSearchButton(
         CompositionLocalProvider(
             LocalContentColor provides
                 if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                    MaterialTheme.colorScheme.onPrimary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },

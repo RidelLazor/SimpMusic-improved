@@ -802,9 +802,9 @@ fun HomeScreen(
                     Image(
                         painter = painterResource(Res.drawable.app_icon),
                         contentDescription = null,
-                        modifier = Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)),
+                        modifier = Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)),
                     )
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = stringResource(Res.string.app_name),
@@ -815,7 +815,7 @@ fun HomeScreen(
                         )
                         Spacer(Modifier.height(3.dp))
                         Box(
-                            Modifier.width(42.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(
+                            Modifier.width(76.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(
                                 Brush.horizontalGradient(listOf(Color(0xFFFF4B78), Color(0xFFFFB32D), Color(0xFF26CDA8), Color(0xFF7857DB))),
                             ),
                         )

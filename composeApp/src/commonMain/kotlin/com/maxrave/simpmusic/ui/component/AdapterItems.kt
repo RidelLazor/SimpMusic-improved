@@ -62,6 +62,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -233,6 +234,11 @@ fun HomeSectionHeader(
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // A quiet spectrum marker ties every shelf to the PoleMusic identity.
+        Box(Modifier.width(3.dp).height(27.dp).clip(RoundedCornerShape(2.dp)).background(
+            Brush.verticalGradient(listOf(Color(0xFFFF5A88), Color(0xFF9B6AFF), Color(0xFF48CFC4))),
+        ))
+        Spacer(Modifier.width(10.dp))
         AnimatedVisibility(
             visible = (data.thumbnail?.lastOrNull() != null),
             modifier = Modifier.align(Alignment.CenterVertically),
@@ -306,11 +312,12 @@ fun SectionHeaderButton(
             onClick = onClick,
             // Any non-zero minimum here keeps TextButton's own 40dp minimum height from applying.
             modifier = Modifier.defaultMinSize(minHeight = 1.dp),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
+            shape = RoundedCornerShape(12.dp),
             colors =
                 ButtonDefaults
                     .textButtonColors()
-                    .copy(contentColor = MaterialTheme.colorScheme.onSurface),
+                    .copy(contentColor = MaterialTheme.colorScheme.primary, containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)),
         ) {
             Text(text, style = typo().bodySmall)
         }

@@ -2014,7 +2014,7 @@ fun SheetSurface(
     // Unspecified: the sheet colour of the app theme, resolved inside SheetTheme.
     containerColor: Color = Color.Unspecified,
     // The card's shape with glass off; the glass shape follows the display instead.
-    flatShape: Shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+    flatShape: Shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) = SheetTheme {
     val color = containerColor.takeOrElse { rememberSurfaceDarkColors().container }

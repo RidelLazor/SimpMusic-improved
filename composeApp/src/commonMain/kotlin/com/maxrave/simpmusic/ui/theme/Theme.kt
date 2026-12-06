@@ -7,6 +7,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalRippleConfiguration
@@ -57,7 +58,16 @@ private val LightAppColors =
 val LocalAppColors = staticCompositionLocalOf { DarkAppColors }
 
 /** PoleMusic artwork uses softer corners consistently across covers and thumbnails. */
-val ArtworkShape = RoundedCornerShape(12.dp)
+val ArtworkShape = RoundedCornerShape(16.dp)
+
+/** Shared PoleMusic geometry: tactile controls, soft cards and generous sheets. */
+val PoleShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
 
 /** True in dark theme. Provided by [AppTheme] so platform glass (blur/tint) can adapt reliably. */
 val LocalIsDarkTheme = staticCompositionLocalOf { true }
@@ -143,6 +153,25 @@ private fun ColorScheme.withNeutralLightSurfaces(): ColorScheme =
         inverseOnSurface = Color(0xFFF1F1F1),
     )
 
+/** An ink-violet surface stack, used only for the default non-AMOLED dark theme. */
+internal fun ColorScheme.withPoleDarkSurfaces(): ColorScheme = copy(
+    background = Color(0xFF100D19),
+    onBackground = Color(0xFFF5EFFA),
+    surface = Color(0xFF100D19),
+    onSurface = Color(0xFFF5EFFA),
+    surfaceVariant = Color(0xFF30283B),
+    onSurfaceVariant = Color(0xFFCEC4D5),
+    surfaceDim = Color(0xFF100D19),
+    surfaceBright = Color(0xFF3C3447),
+    surfaceContainerLowest = Color(0xFF0A0810),
+    surfaceContainerLow = Color(0xFF181322),
+    surfaceContainer = Color(0xFF211B2D),
+    surfaceContainerHigh = Color(0xFF2C2538),
+    surfaceContainerHighest = Color(0xFF383044),
+    outline = Color(0xFF9A8DA1),
+    outlineVariant = Color(0xFF4D4154),
+)
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun AppTheme(
@@ -181,7 +210,13 @@ fun AppTheme(
                 // AMOLED theme: MaterialKolor pins background/surface to #000 and onBackground/onSurface to #FFF.
                 isAmoled = isAmoled,
                 style = PaletteStyle.TonalSpot,
-                modifyColorScheme = { cs -> if (isDark) cs else cs.withNeutralLightSurfaces() },
+                modifyColorScheme = { cs ->
+                    when {
+                        !isDark -> cs.withNeutralLightSurfaces()
+                        !isAmoled && themeColorSource == DataStoreManager.THEME_COLOR_DEFAULT -> cs.withPoleDarkSurfaces()
+                        else -> cs
+                    }
+                },
             )
     // Immersive screens stay dark even at light theme (see [ForceDarkContent]). Resolve their scheme
     // once here instead of letting every such subtree build a palette of its own.
@@ -197,6 +232,7 @@ fun AppTheme(
         }
     SystemBarAppearanceEffect(isDark)
     MaterialExpressiveTheme(
+        shapes = PoleShapes,
         colorScheme = colorScheme,
         content = {
             CompositionLocalProvider(
@@ -269,6 +305,7 @@ private val SoftRippleConfiguration =
 fun ForceDarkContent(content: @Composable () -> Unit) {
     val darkScheme = LocalForcedDarkColorScheme.current ?: MaterialTheme.colorScheme
     MaterialExpressiveTheme(
+        shapes = PoleShapes,
         colorScheme = darkScheme,
         content = {
             CompositionLocalProvider(
@@ -304,6 +341,7 @@ fun SheetTheme(content: @Composable () -> Unit) {
     }
     val appIsDark = LocalAppIsDark.current
     MaterialExpressiveTheme(
+        shapes = PoleShapes,
         colorScheme = appScheme,
         content = {
             CompositionLocalProvider(

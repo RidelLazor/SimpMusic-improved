@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.Color
  * Brand seed color. The whole Material 3 ColorScheme is generated from this
  * color at runtime — see [AppTheme].
  */
-val seed = Color(0xFF7456D9)
+val seed = Color(0xFF8C55E8)
 
 // ===== Semantic colors (not derivable from the color scheme) =====
 
@@ -40,7 +40,7 @@ val desktopWindowLight = Color(0xFFFFFFFF)
 // Under the AMOLED theme the panels go pure black with the window, like every other page.
 val desktopPanelDark: Color
     @Composable @ReadOnlyComposable
-    get() = if (LocalIsAmoled.current) Color.Black else Color(0xFF171622)
+    get() = if (LocalIsAmoled.current) Color.Black else Color(0xFF181526)
 
 // ===== Legacy — do not add new usages =====
 

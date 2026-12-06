@@ -116,6 +116,8 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.album
+import simpmusic.composeapp.generated.resources.app_icon
+import simpmusic.composeapp.generated.resources.app_name
 import simpmusic.composeapp.generated.resources.albums
 import simpmusic.composeapp.generated.resources.alphabetical
 import simpmusic.composeapp.generated.resources.artist
@@ -251,7 +253,7 @@ fun DesktopSidebar(
         modifier
             .width(width)
             .fillMaxHeight()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(containerColor),
     ) {
         // Off, the controls draw flat and nothing reads the recording.
@@ -325,6 +327,19 @@ fun DesktopSidebar(
                 Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
+                // A persistent identity in the desktop shell, without an account dependency.
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(58.dp).padding(horizontal = if (collapsed) 16.dp else 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.spacedBy(10.dp),
+                ) {
+                    Image(painterResource(Res.drawable.app_icon), contentDescription = null,
+                        modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)))
+                    if (!collapsed) {
+                        Text(stringResource(Res.string.app_name), style = typo().titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
                 navScreens.forEach { screen ->
                     SidebarNavRow(
                         backdrop = backdrop,
@@ -421,8 +436,9 @@ private fun SidebarNavRow(
         Modifier
             .padding(horizontal = if (collapsed) 12.dp else 8.dp)
             .then(if (collapsed) Modifier.size(48.dp) else Modifier.fillMaxWidth().height(48.dp))
-            .then(if (selected) Modifier.liquidGlass(backdrop, RoundedCornerShape(24.dp), highlight = SidebarGlassRim) else Modifier)
-            .clip(RoundedCornerShape(24.dp))
+            .then(if (selected && LocalLiquidGlassEnabled.current) Modifier.liquidGlass(backdrop, RoundedCornerShape(14.dp), highlight = SidebarGlassRim) else Modifier)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected && !LocalLiquidGlassEnabled.current) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = if (collapsed) 0.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,

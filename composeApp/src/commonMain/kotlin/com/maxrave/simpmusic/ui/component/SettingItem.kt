@@ -172,7 +172,8 @@ fun SettingGroup(
                         Text(
                             text = title.toUpperCase(Locale.current),
                             // The headers' size from before the groups; only the weight drops, so they step back.
-                            style = typo().labelMedium.copy(fontWeight = FontWeight.Normal),
+                            style = typo().labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(start = SettingRowPaddingHorizontal, end = SettingRowPaddingHorizontal, bottom = 8.dp),
                         )
                     },
@@ -256,7 +257,7 @@ private fun settingGroupColor(): Color =
 @Composable
 internal fun settingGroupBackground(): Color = settingGroupColor().copy(alpha = 0.5f)
 
-internal val SettingGroupShape = RoundedCornerShape(20.dp)
+internal val SettingGroupShape = RoundedCornerShape(22.dp)
 private val SettingRowPaddingHorizontal = 16.dp
 private val SettingDividerThickness = 0.5.dp
 private val SettingGroupTopPadding = 24.dp
