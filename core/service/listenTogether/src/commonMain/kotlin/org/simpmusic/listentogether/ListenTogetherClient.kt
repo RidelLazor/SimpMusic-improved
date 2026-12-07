@@ -427,8 +427,8 @@ class ListenTogetherClient(
     }
 
     companion object {
-        /** Development endpoint only: the quick tunnel changes on restart. Settings can override it. */
-        const val DEFAULT_SERVER_URL = "wss://southeast-got-blues-downloadable.trycloudflare.com/ws"
+        /** Named TLS tunnel; an explicitly configured custom server still takes precedence. */
+        const val DEFAULT_SERVER_URL = "wss://listen.polemusic.cc.cd/ws"
 
         /** Anchors the default monotonic source; see [elapsedRealtime]. */
         private val PROCESS_START = TimeSource.Monotonic.markNow()

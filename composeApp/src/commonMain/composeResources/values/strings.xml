@@ -847,8 +847,8 @@
     <string name="lt_chat_unavailable">Chat is unavailable on this server.</string>
     <string name="lt_chat_ephemeral">Temporary messages are visible to compatible devices currently in this room.</string>
     <string name="lt_server">Server</string>
-    <string name="lt_default_server_name" translatable="false">PoleMusic test server</string>
-    <string name="lt_default_server_location" translatable="false">Temporary Cloudflare tunnel · address may change</string>
+    <string name="lt_default_server_name" translatable="false">PoleMusic server</string>
+    <string name="lt_default_server_location" translatable="false">listen.polemusic.cc.cd</string>
     <string name="lt_custom_server">Custom server</string>
     <string name="lt_custom_server_desc">Enter your own wss:// address</string>
     <string name="lt_save_server">Save server</string>

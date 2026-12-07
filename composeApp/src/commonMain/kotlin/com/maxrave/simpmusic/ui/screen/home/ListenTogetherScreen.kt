@@ -703,11 +703,6 @@ private fun ConnectionLine(
         )
         Column(Modifier.weight(1f)) {
             Text(label, style = typo().bodyMedium, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                "The Meowery · Poland",
-                style = typo().bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
         Text(
             text =
