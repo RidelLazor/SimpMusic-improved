@@ -20,8 +20,8 @@ Based on SimpMusic by [maxrave-dev](https://github.com/maxrave-dev) and contribu
 
 The project and included core retain their respective GPL-3.0 licenses: see [LICENSE](LICENSE) and [core/LICENSE](core/LICENSE).
 
-### Guest-only mode
+### Optional sign-in and guest mode
 
-PoleMusic does not offer YouTube, Spotify, Discord, or Last.fm sign-in. Existing account credentials are retained in local storage but ignored; they are not erased or revoked. Device-to-device library sync is disabled; local libraries and backups remain available. YouTube comments are read-only. Upstream SimpMusic promotional prompts and update checks are disabled. SimpMusic Lyrics remains identified by its actual service name.
+PoleMusic retains SimpMusic’s YouTube, Spotify, Discord and Last.fm sign-in flows where supported by the build and platform. Sign-in is optional and guest use remains available. Existing saved credentials may become active again after upgrading. Selecting Guest turns off the YouTube session; Spotify, Discord and Last.fm each have their own sign-out. Last.fm requires a configured full build, and Discord behavior depends on build and platform; these integrations require real-device verification. Device-to-device library sync remains disabled; local libraries and backups remain available. Upstream promotional prompts and update checks remain disabled. SimpMusic Lyrics remains identified by its actual service name.
 
 Spicy Lyrics is not yet included: its official API requires authorized credentials and attribution and caching protections.

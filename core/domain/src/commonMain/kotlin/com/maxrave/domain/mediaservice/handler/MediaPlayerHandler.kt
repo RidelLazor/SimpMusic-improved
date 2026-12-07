@@ -36,6 +36,9 @@ interface MediaPlayerHandler {
     var pushPlayerError: (PlayerError) -> Unit
     var showToast: (ToastType) -> Unit
 
+    /** Set by the room bridge for a guest in host-only mode. */
+    var roomGuestControlsRestricted: Boolean
+
     // Playback control
     suspend fun onPlayerEvent(playerEvent: PlayerEvent)
 
@@ -414,3 +417,7 @@ sealed class ToastType(
         val category: String,
     ) : ToastType(category)
 }
+
+/** In host-only rooms a guest can still adjust local volume and like a song. */
+fun isRoomGuestEventAllowed(event: PlayerEvent): Boolean =
+    event is PlayerEvent.UpdateVolume || event == PlayerEvent.ToggleLike

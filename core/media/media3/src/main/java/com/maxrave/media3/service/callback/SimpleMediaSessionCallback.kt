@@ -143,6 +143,18 @@ internal class SimpleMediaSessionCallback(
         playerCommand: Int,
     ): Int {
         Logger.w(TAG, "Player Command $playerCommand")
+        // Session controls bypass the app handler and talk to the Player directly. Reject
+        // transport and queue mutations for host-only guests here as well; room-originated
+        // actions use the adapter directly and do not pass through this callback.
+        if (mediaPlayerHandler.roomGuestControlsRestricted && playerCommand in setOf(
+                Player.COMMAND_PLAY_PAUSE, Player.COMMAND_STOP,
+                Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_MEDIA_ITEM,
+                Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+                Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+                Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD,
+                Player.COMMAND_SET_REPEAT_MODE, Player.COMMAND_SET_SHUFFLE_MODE,
+                Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_CHANGE_MEDIA_ITEMS,
+            )) return SessionResult.RESULT_INFO_SKIPPED
         // Next and Previous go through the handler only, the way the app's own buttons do, and Media3
         // is told not to run them as well. Both used to run: two Previous calls mid-song restarted the
         // song and then, reading the position as 0, went to the song before. The handler path, not
@@ -175,6 +187,7 @@ internal class SimpleMediaSessionCallback(
             }
 
             MEDIA_CUSTOM_COMMAND.REPEAT -> {
+                if (mediaPlayerHandler.roomGuestControlsRestricted) return Futures.immediateFuture(SessionResult(SessionResult.RESULT_INFO_SKIPPED))
                 session.player.repeatMode =
                     when (session.player.repeatMode) {
                         ExoPlayer.REPEAT_MODE_OFF -> ExoPlayer.REPEAT_MODE_ONE

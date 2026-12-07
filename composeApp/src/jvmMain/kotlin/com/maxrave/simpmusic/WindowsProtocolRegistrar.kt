@@ -26,6 +26,7 @@ internal enum class ProtocolRegistrationDecision {
 object WindowsProtocolRegistrar {
     private const val TAG = "WindowsProtocolRegistrar"
     private const val SCHEME = "simpmusic"
+    private const val POLEMUSIC_SCHEME = "polemusic"
 
     /**
      * The Last.fm auth callback. Its scheme is fixed by the callback URL registered on the Last.fm
@@ -50,6 +51,7 @@ object WindowsProtocolRegistrar {
                     "Running inside MSIX WindowsApps; AppxManifest handles $SCHEME:// and $LASTFM_SCHEME://, cleaning up stale HKCU entries",
                 )
                 cleanupStaleHkcuIfNeeded(SCHEME)
+                cleanupStaleHkcuIfNeeded(POLEMUSIC_SCHEME)
                 cleanupStaleHkcuIfNeeded(LASTFM_SCHEME)
                 return
             }
@@ -57,12 +59,14 @@ object WindowsProtocolRegistrar {
             ProtocolRegistrationDecision.SKIP_DEV_OR_JAVA -> {
                 Logger.d(TAG, "Skipping protocol registration for dev/java executable: $exePath")
                 cleanupStaleHkcuIfNeeded(SCHEME)
+                cleanupStaleHkcuIfNeeded(POLEMUSIC_SCHEME)
                 cleanupStaleHkcuIfNeeded(LASTFM_SCHEME)
                 return
             }
 
             ProtocolRegistrationDecision.REGISTER -> {
                 register(SCHEME, "URL:SimpMusic Protocol", exePath)
+                register(POLEMUSIC_SCHEME, "URL:PoleMusic Protocol", exePath)
                 register(LASTFM_SCHEME, "URL:SimpMusic Last.fm Callback", exePath)
             }
         }

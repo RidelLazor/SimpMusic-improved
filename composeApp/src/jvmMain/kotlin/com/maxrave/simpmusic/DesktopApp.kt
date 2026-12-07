@@ -55,6 +55,8 @@ import io.sentry.Sentry
 import io.sentry.SentryLevel
 import io.sentry.protocol.OperatingSystem
 import io.sentry.protocol.User
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -271,9 +273,6 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
         }
     }
 
-    // Register simpmusic:// protocol handler on Windows (HKCU, no admin needed)
-    WindowsProtocolRegistrar.register()
-
     val desktopNotificationManager = getKoin().get<DesktopNotificationManager>()
     desktopNotificationManager.initialize()
 
@@ -285,6 +284,10 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
     }
 
     governedApplication {
+        // Registry checks start subprocesses; do not block the initial window on them.
+        LaunchedEffect(Unit) {
+            withContext(Dispatchers.IO) { WindowsProtocolRegistrar.register() }
+        }
         // Main Window
         val windowState =
             rememberWindowState(

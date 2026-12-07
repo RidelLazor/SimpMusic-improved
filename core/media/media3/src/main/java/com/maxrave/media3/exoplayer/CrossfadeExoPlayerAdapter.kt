@@ -34,6 +34,7 @@ import com.maxrave.domain.mediaservice.automix.TrackStructure
 import com.maxrave.domain.mediaservice.automix.TransitionPlan
 import com.maxrave.domain.mediaservice.automix.TransitionPlanner
 import com.maxrave.domain.data.player.PlayerConstants
+import com.maxrave.domain.mediaservice.player.hasRoomBufferedAudio
 import com.maxrave.domain.data.player.PlayerError
 import com.maxrave.domain.extension.isVideo
 import com.maxrave.domain.manager.DataStoreManager
@@ -177,6 +178,9 @@ internal class CrossfadeExoPlayerAdapter(
     @Volatile
     private var internalSleepFadeFactor = 1.0f
 
+    @Volatile
+    private var internalRoomMuted = false
+
     /**
      * The equalizer curve in force. Read the same way as [internalSleepFadeFactor]: every player's
      * [EqualizerAudioProcessor] samples it on every buffer, so one write covers both players of a
@@ -215,6 +219,10 @@ internal class CrossfadeExoPlayerAdapter(
     // Position tracking - updated periodically, not on every query
     @Volatile
     private var cachedPosition = 0L
+
+    // Do not acknowledge a room seek while it is still queued on the player thread.
+    private val roomSeekSerial = java.util.concurrent.atomic.AtomicLong(0L)
+    @Volatile private var roomSeekApplied = 0L
 
     @Volatile
     private var cachedDuration = 0L
@@ -668,7 +676,7 @@ internal class CrossfadeExoPlayerAdapter(
      */
     private fun createExoPlayerInstance(mediaId: String? = null): PlayerWithFilter {
         val crossfadeFilter = CrossfadeFilterAudioProcessor()
-        val sleepFade = SleepFadeAudioProcessor { internalSleepFadeFactor }
+        val sleepFade = SleepFadeAudioProcessor { if (internalRoomMuted) 0f else internalSleepFadeFactor }
         val equalizer = EqualizerAudioProcessor { internalEqualizerCurve }
         val echo = EchoAudioProcessor { internalAudioEffects }
         val reverb = ConvolutionReverbAudioProcessor { internalAudioEffects }
@@ -893,6 +901,7 @@ internal class CrossfadeExoPlayerAdapter(
             return
         }
         // Reflected immediately so the progress bar does not snap back while the seek is queued.
+        val roomSeek = roomSeekSerial.incrementAndGet()
         cachedPosition = positionMs
         coroutineScope.launch {
             // Seeking mid-crossfade: commit the incoming track (A+1) as current first, the same way
@@ -907,6 +916,7 @@ internal class CrossfadeExoPlayerAdapter(
             currentPlayer?.let { player ->
                 try {
                     player.seekTo(positionMs)
+                    if (roomSeekSerial.get() == roomSeek) roomSeekApplied = roomSeek
                 } catch (e: Exception) {
                     Logger.e(TAG, "Seek exception: ${e.message}", e)
                 }
@@ -1412,6 +1422,19 @@ internal class CrossfadeExoPlayerAdapter(
             }
         }
 
+    override fun isRoomPlaybackPrepared(trackId: String): Boolean {
+        val player = currentPlayer ?: return false
+        if (isCastActive || isCrossfading || roomSeekApplied != roomSeekSerial.get()) return false
+        if (currentMediaItem?.mediaId != trackId || player.currentMediaItem?.mediaId != trackId) return false
+        if (player.playbackState != Player.STATE_READY || player.playWhenReady || player.isPlaying || internalPlayWhenReady) return false
+        return hasRoomBufferedAudio(player.currentPosition, player.duration, player.bufferedPosition)
+    }
+
+    override fun isRoomPlaybackReady(trackId: String, positionMs: Long): Boolean {
+        val player = currentPlayer ?: return false
+        return isRoomPlaybackPrepared(trackId) && abs(player.currentPosition - positionMs) <= 250L
+    }
+
     // ========== Navigation ==========
 
     // Repeat One only loops a track that ends on its own (handleTrackEndInternal);
@@ -1581,6 +1604,10 @@ internal class CrossfadeExoPlayerAdapter(
         set(value) {
             internalAlbumTrackIds = value
         }
+
+    override var roomMuted: Boolean
+        get() = internalRoomMuted
+        set(value) { internalRoomMuted = value }
 
     override var sleepFadeFactor: Float
         get() = internalSleepFadeFactor
@@ -1900,8 +1927,9 @@ internal class CrossfadeExoPlayerAdapter(
                     }
 
                     // Auto-play if requested; during a call (focus refused) the track loads paused
-                    val blockedByCall = shouldPlay && !requestAudioFocusInternal() && isInCall()
-                    if (shouldPlay && !blockedByCall) {
+                    val playNow = shouldPlay && internalPlayWhenReady
+                    val blockedByCall = playNow && !requestAudioFocusInternal() && isInCall()
+                    if (playNow && !blockedByCall) {
                         player.play()
                         transitionToState(InternalState.PLAYING)
                         retryAudioFocusWhilePlaying()

@@ -26,7 +26,8 @@ val listenTogetherModule =
     module {
         single {
             ListenTogetherClient(
-                clientVersion = "SimpMusic",
+                clientVersion = "PoleMusic",
+                requestedFeatures = listOf("pole_shared_control_v1", "origin_tag", "pole_chat_v1", "pole_wait_for_all_v3"),
                 userAgent = get<AppIdentity>().userAgent,
                 // Read per connection attempt, so a server changed in settings applies next time.
                 serverUrl = {

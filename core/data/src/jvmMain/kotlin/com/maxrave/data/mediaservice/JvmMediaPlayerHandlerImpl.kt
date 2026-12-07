@@ -51,6 +51,7 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.mediaservice.handler.ControlState
+import com.maxrave.domain.mediaservice.handler.isRoomGuestEventAllowed
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.handler.NowPlayingTrackState
 import com.maxrave.domain.mediaservice.handler.PlayerEvent
@@ -1100,11 +1101,18 @@ class JvmMediaPlayerHandlerImpl(
                 // twice as many even steps reads better than half as many.
                 val tickIntervalMs = 50L
                 var sinceLastPositionSaveMs = 0L
+                var sinceLastMacElapsedUpdateMs = 0L
                 while (true) {
                     val intervalMs = if (AppOnScreen.onScreen.value) tickIntervalMs else OFF_SCREEN_TICK_MS
                     delay(intervalMs.milliseconds)
                     _simpleMediaState.value = SimpleMediaState.Progress(smoothedPosition(player.currentPosition))
-                    updateMacOSElapsedTime()
+                    // macOS extrapolates elapsed time from the playback rate. Rebuilding
+                    // its native Now Playing dictionary at the UI's 50 ms tick is unnecessary.
+                    sinceLastMacElapsedUpdateMs += intervalMs
+                    if (sinceLastMacElapsedUpdateMs >= 1_000L) {
+                        sinceLastMacElapsedUpdateMs = 0L
+                        updateMacOSElapsedTime()
+                    }
                     sinceLastPositionSaveMs += intervalMs
                     if (sinceLastPositionSaveMs >= positionPersistIntervalMs) {
                         sinceLastPositionSaveMs = 0
@@ -1160,7 +1168,11 @@ class JvmMediaPlayerHandlerImpl(
         // onIsLoadingChanged(false), it was the value the UI actually settled on.
     }
 
+    @Volatile
+    override var roomGuestControlsRestricted: Boolean = false
+
     override suspend fun onPlayerEvent(playerEvent: PlayerEvent) {
+        if (roomGuestControlsRestricted && !isRoomGuestEventAllowed(playerEvent)) return
         when (playerEvent) {
             is PlayerEvent.UpdateVolume -> {
                 Logger.w(TAG, "onPlayerEvent: UpdateVolume ${playerEvent.newVolume}")
@@ -1464,6 +1476,9 @@ class JvmMediaPlayerHandlerImpl(
         mediaItem: GenericMediaItem,
         playWhenReady: Boolean,
     ) {
+        // Arm paused intent before setMediaItem: the crossfade/mpv adapters
+        // start loading asynchronously and must not capture an old play=true.
+        if (!playWhenReady) player.playWhenReady = false
         player.clearMediaItems()
         player.setMediaItem(mediaItem)
         player.prepare()
@@ -2865,9 +2880,12 @@ class JvmMediaPlayerHandlerImpl(
         }
         updateNextPreviousTrackAvailability()
         updateMacOSPlaybackState(isPlaying)
+        macOSMediaIntegration?.updateElapsedTime(player.currentPosition / 1000.0, if (isPlaying) 1.0 else 0.0)
     }
 
     override fun onSeeked(positionMs: Long) {
+        // A seek must refresh the system controls immediately, including while paused.
+        macOSMediaIntegration?.updateElapsedTime(positionMs / 1000.0, if (player.isPlaying) 1.0 else 0.0)
         // Paused, the progress ticker is stopped, so nothing else tells the UI the position moved:
         // every seek bar, clock and lyric line would wait for play to catch up (#2480). Unlike the
         // Android twin there is no Discord refresh here: each seek branch already does it.
@@ -3304,7 +3322,7 @@ class JvmMediaPlayerHandlerImpl(
                 album = songEntity.albumName ?: "",
                 durationSeconds = getPlayerDuration() / 1000.0,
                 elapsedTimeSeconds = player.contentPosition / 1000.0,
-                playbackRate = 1.0,
+                playbackRate = if (player.isPlaying) 1.0 else 0.0,
                 artworkUrl = songEntity.thumbnails,
                 queueIndex = player.currentMediaItemIndex,
                 queueCount = queueData.value.data.listTracks.size,

@@ -125,6 +125,16 @@ interface MediaPlayerInterface {
     val contentPosition: Long
     val playbackState: Int
 
+    /**
+     * Native-backed, fail-closed checks for the strict room barrier. A player
+     * implementation must explicitly opt in; the adapter's UI READY state and
+     * optimistic seek position alone are not proof that media is buffered.
+     * Called from the player-facing Main thread.
+     */
+    fun isRoomPlaybackPrepared(trackId: String): Boolean = false
+
+    fun isRoomPlaybackReady(trackId: String, positionMs: Long): Boolean = false
+
     // Navigation
     fun hasNextMediaItem(): Boolean
 
@@ -139,6 +149,9 @@ interface MediaPlayerInterface {
     // Audio settings
     val audioSessionId: Int
     var volume: Float
+
+    /** Local-only room mute. It must not change the saved volume or stop the timeline. */
+    var roomMuted: Boolean
 
     /**
      * Attenuation applied on top of [volume] while the sleep timer fades playback out,

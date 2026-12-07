@@ -1043,6 +1043,20 @@ private fun HomeAccountButton(
                     navController.navigate(NotificationDestination)
                 },
             )
+            if (!signedIn) {
+                Button(
+                    onClick = {
+                        menuOpen = false
+                        navController.navigate(LoginDestination)
+                    },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    Text(stringResource(Res.string.log_in_to_YouTube), color = LocalContentColor.current)
+                }
+            }
         }
     }
 }

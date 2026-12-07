@@ -815,6 +815,7 @@
     <string name="remove_from_playlist">Remove from playlist</string>
     <!-- Listen Together -->
     <string name="listen_together">Listen Together</string>
+    <string name="room_host_controls_only">The host controls playback in this room. You can mute locally.</string>
     <string name="lt_tagline">One song, one position, together. Create a room and share the code with friends.</string>
     <string name="lt_not_connected">Not connected</string>
     <string name="lt_connected">Connected</string>
@@ -836,10 +837,18 @@
     <string name="lt_suggestions">Suggested tracks</string>
     <string name="lt_leave_room">Leave room</string>
     <string name="lt_credit_protocol">Listen Together protocol by Metrolist</string>
-    <string name="lt_credit_compatible">Rooms are compatible with Metrolist clients</string>
+    <string name="lt_credit_compatible">Host-only rooms may work with Metrolist; shared control requires PoleMusic.</string>
+    <string name="lt_local_mute_unavailable">Local mute is unavailable while casting.</string>
+    <string name="lt_local_mute">Mute on this device</string>
+    <string name="lt_local_unmute">Unmute on this device</string>
+    <string name="lt_chat">Room chat</string>
+    <string name="lt_chat_hint">Message</string>
+    <string name="lt_chat_send">Send</string>
+    <string name="lt_chat_unavailable">Chat is unavailable on this server.</string>
+    <string name="lt_chat_ephemeral">Temporary messages are visible to compatible devices currently in this room.</string>
     <string name="lt_server">Server</string>
-    <string name="lt_default_server_name" translatable="false">The Meowery</string>
-    <string name="lt_default_server_location" translatable="false">Poland · run by Nyx</string>
+    <string name="lt_default_server_name" translatable="false">PoleMusic test server</string>
+    <string name="lt_default_server_location" translatable="false">Temporary Cloudflare tunnel · address may change</string>
     <string name="lt_custom_server">Custom server</string>
     <string name="lt_custom_server_desc">Enter your own wss:// address</string>
     <string name="lt_save_server">Save server</string>
@@ -871,6 +880,11 @@
     <string name="lt_scan_unreadable">No Listen Together QR code found in that image</string>
     <string name="lt_scan_camera_needed">PoleMusic uses the camera only to scan the room's QR code.</string>
     <string name="lt_scan_camera_blocked">Camera access is turned off for PoleMusic. Turn it on in Settings to scan the code.</string>
+    <string name="lt_control_mode">Who controls playback?</string>
+    <string name="lt_control_host_only">Host only</string>
+    <string name="lt_control_shared">Everyone in the room</string>
+    <string name="lt_control_shared_experimental">Experimental: shared playback may not stay in sync on every device yet.</string>
+    <string name="lt_mode_shared_active">Everyone can control playback</string>
     <string name="lt_already_in_room">Leave this room before joining another one</string>
     <string name="share_lyrics">Share lyrics</string>
     <string name="share_lyrics_select_title">Select lines</string>

@@ -54,6 +54,7 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.mediaservice.handler.ControlState
+import com.maxrave.domain.mediaservice.handler.isRoomGuestEventAllowed
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.handler.NowPlayingTrackState
 import com.maxrave.domain.mediaservice.handler.PlayerEvent
@@ -1054,7 +1055,11 @@ internal class MediaServiceHandlerImpl(
         // said the opposite of what happened.
     }
 
+    @Volatile
+    override var roomGuestControlsRestricted: Boolean = false
+
     override suspend fun onPlayerEvent(playerEvent: PlayerEvent) {
+        if (roomGuestControlsRestricted && !isRoomGuestEventAllowed(playerEvent)) return
         when (playerEvent) {
             is PlayerEvent.UpdateVolume -> {}
 
@@ -1343,6 +1348,9 @@ internal class MediaServiceHandlerImpl(
         mediaItem: GenericMediaItem,
         playWhenReady: Boolean,
     ) {
+        // Arm paused intent before setMediaItem: the crossfade/mpv adapters
+        // start loading asynchronously and must not capture an old play=true.
+        if (!playWhenReady) player.playWhenReady = false
         player.clearMediaItems()
         player.setMediaItem(mediaItem)
         player.prepare()

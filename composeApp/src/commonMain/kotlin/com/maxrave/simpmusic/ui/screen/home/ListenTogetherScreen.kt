@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,6 +43,8 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,6 +63,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
@@ -128,10 +132,23 @@ import simpmusic.composeapp.generated.resources.lt_background_warning
 import simpmusic.composeapp.generated.resources.lt_block
 import simpmusic.composeapp.generated.resources.lt_block_desc
 import simpmusic.composeapp.generated.resources.lt_cancel_join
+import simpmusic.composeapp.generated.resources.lt_local_mute_unavailable
+import simpmusic.composeapp.generated.resources.lt_local_mute
+import simpmusic.composeapp.generated.resources.lt_local_unmute
+import simpmusic.composeapp.generated.resources.lt_chat
+import simpmusic.composeapp.generated.resources.lt_chat_hint
+import simpmusic.composeapp.generated.resources.lt_chat_send
+import simpmusic.composeapp.generated.resources.lt_chat_unavailable
+import simpmusic.composeapp.generated.resources.lt_chat_ephemeral
 import simpmusic.composeapp.generated.resources.lt_connect
 import simpmusic.composeapp.generated.resources.lt_connected
 import simpmusic.composeapp.generated.resources.lt_connecting
 import simpmusic.composeapp.generated.resources.lt_create_room
+import simpmusic.composeapp.generated.resources.lt_control_mode
+import simpmusic.composeapp.generated.resources.lt_control_host_only
+import simpmusic.composeapp.generated.resources.lt_control_shared
+import simpmusic.composeapp.generated.resources.lt_control_shared_experimental
+import simpmusic.composeapp.generated.resources.lt_mode_shared_active
 import simpmusic.composeapp.generated.resources.lt_credit_compatible
 import simpmusic.composeapp.generated.resources.lt_credit_protocol
 import simpmusic.composeapp.generated.resources.lt_disconnect
@@ -433,6 +450,13 @@ private fun ColumnScope.WorkArea(
                 canManage = state.isHost,
                 onManage = onManage,
             )
+            val muted by viewModel.localMuted.collectAsStateWithLifecycle()
+            val castState by viewModel.castState.collectAsStateWithLifecycle()
+            FilledTonalButton(enabled = !castState.isRemote, onClick = { viewModel.setLocalMuted(!muted) }) {
+                Text(stringResource(if (muted) Res.string.lt_local_unmute else Res.string.lt_local_mute))
+            }
+            if (castState.isRemote) Text(stringResource(Res.string.lt_local_mute_unavailable), style = typo().bodySmall)
+            RoomChat(state, viewModel::sendChat)
             FooterActions(onLeave = viewModel::leaveRoom, onSettings = onSettings)
         }
 
@@ -455,6 +479,30 @@ private fun ColumnScope.WorkArea(
                 focusRequested = focusName,
                 onFocusRequestHandled = viewModel::onNameFieldFocused,
             )
+
+            val sharedControl by viewModel.sharedControl.collectAsStateWithLifecycle()
+            Text(stringResource(Res.string.lt_control_mode), style = typo().titleSmall)
+            listOf(false, true).forEach { shared ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().selectable(
+                        selected = sharedControl == shared,
+                        role = Role.RadioButton,
+                        onClick = { viewModel.selectSharedControl(shared) },
+                    ).padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = sharedControl == shared, onClick = null)
+                    Text(
+                        text = stringResource(if (shared) Res.string.lt_control_shared else Res.string.lt_control_host_only),
+                        style = typo().bodyMedium,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+            }
+            if (sharedControl) {
+                Text(stringResource(Res.string.lt_control_shared_experimental), style = typo().bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
 
             // Only a connection in progress disables these. With a name or code missing they stay
             // live, because a grey button cannot say what it is waiting for and a tap can.
@@ -726,7 +774,9 @@ private fun RoomCodePoster(
             Box(Modifier.size(7.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
             Text(
                 text =
-                    if (state.isHost) {
+                    if (state.sharedControl) {
+                        stringResource(Res.string.lt_mode_shared_active)
+                    } else if (state.isHost) {
                         "You are the host · ${state.members.size} listening"
                     } else {
                         "${state.members.firstOrNull { it.isHost }?.username.orEmpty()} is controlling playback"
@@ -983,7 +1033,7 @@ private fun Members(
                                 when {
                                     member.userId == selfId -> stringResource(Res.string.lt_you)
                                     member.isBuffering -> "loading…"
-                                    member.isConnected -> "in sync"
+                                    member.isConnected -> "connected"
                                     else -> "disconnected"
                                 },
                             style = typo().bodySmall,
@@ -1529,4 +1579,34 @@ private fun CodeInput(
             }
         },
     )
+}
+
+@Composable
+private fun RoomChat(state: ListenTogetherRoom, onSend: (String) -> Unit) {
+    var draft by remember(state.roomCode) { mutableStateOf("") }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(Res.string.lt_chat), style = typo().titleMedium)
+        if (!state.chatSupported) {
+            Text(stringResource(Res.string.lt_chat_unavailable), style = typo().bodySmall)
+        } else {
+            Text(stringResource(Res.string.lt_chat_ephemeral), style = typo().bodySmall)
+            state.chatMessages.takeLast(30).forEach { message ->
+                Column(Modifier.fillMaxWidth()) {
+                    Text(message.username, style = typo().bodySmall, fontWeight = FontWeight.Bold)
+                    Text(message.text, style = typo().bodyMedium)
+                }
+            }
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it.take(250) },
+                label = { Text(stringResource(Res.string.lt_chat_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+                maxLines = 3,
+            )
+            FilledTonalButton(
+                enabled = draft.isNotBlank() && state.isConnected,
+                onClick = { onSend(draft); draft = "" },
+            ) { Text(stringResource(Res.string.lt_chat_send)) }
+        }
+    }
 }

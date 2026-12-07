@@ -61,6 +61,8 @@ sealed interface ListenTogetherEvent {
         val serverVersion: String,
         val compressionEnabled: Boolean,
         val resumed: Boolean,
+        /** Feature names accepted by the server for this connection. */
+        val features: List<String> = emptyList(),
     ) : ListenTogetherEvent
 
     /** One decoded protocol message. [payload] is null for types this client does not model. */
@@ -109,6 +111,8 @@ class ListenTogetherClient(
         PROCESS_START.elapsedNow().inWholeMilliseconds
     },
     dispatcher: CoroutineContext = Dispatchers.Default,
+    /** Opt-in extensions; empty keeps the legacy protocol behavior. */
+    private val requestedFeatures: List<String> = emptyList(),
 ) : CoroutineScope {
     override val coroutineContext: CoroutineContext = SupervisorJob() + dispatcher
 
@@ -248,6 +252,7 @@ class ListenTogetherClient(
                         supportsProtobuf = true,
                         supportsCompression = true,
                         clientVersion = clientVersion,
+                        features = requestedFeatures,
                     ),
                 )
                 val caps =
@@ -277,6 +282,7 @@ class ListenTogetherClient(
                         serverVersion = caps.serverVersion,
                         compressionEnabled = caps.supportsCompression,
                         resumed = token != null,
+                        features = caps.features,
                     ),
                 )
 
@@ -421,12 +427,8 @@ class ListenTogetherClient(
     }
 
     companion object {
-        /**
-         * The one public server, run by "Nyx" and already shared by several Metrolist forks.
-         * Rooms are only shared by clients pointed at the SAME server, so this default is what
-         * makes SimpMusic interoperable out of the box.
-         */
-        const val DEFAULT_SERVER_URL = "wss://metroserverx.meowery.eu/ws"
+        /** Development endpoint only: the quick tunnel changes on restart. Settings can override it. */
+        const val DEFAULT_SERVER_URL = "wss://southeast-got-blues-downloadable.trycloudflare.com/ws"
 
         /** Anchors the default monotonic source; see [elapsedRealtime]. */
         private val PROCESS_START = TimeSource.Monotonic.markNow()

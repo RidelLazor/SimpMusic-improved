@@ -34,7 +34,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class ListenTogetherViewModel(
     private val repository: ListenTogetherRepository,
     private val dataStore: DataStoreManager,
-    bridge: ListenTogetherPlaybackBridge,
+    private val bridge: ListenTogetherPlaybackBridge,
 ) : ViewModel() {
     init {
         // The bridge is a singleton that outlives this screen; starting it here is simply the
@@ -62,6 +62,11 @@ class ListenTogetherViewModel(
 
     private val _displayName = MutableStateFlow("")
     val displayName: StateFlow<String> = _displayName.asStateFlow()
+
+    private val _sharedControl = MutableStateFlow(false)
+    val sharedControl: StateFlow<Boolean> = _sharedControl.asStateFlow()
+
+    fun selectSharedControl(value: Boolean) { _sharedControl.value = value }
 
     private val _roomCodeInput = MutableStateFlow("")
     val roomCodeInput: StateFlow<String> = _roomCodeInput.asStateFlow()
@@ -102,6 +107,13 @@ class ListenTogetherViewModel(
         }
     }
 
+    val localMuted = bridge.localMuted
+    val castState = bridge.castState
+
+    fun setLocalMuted(value: Boolean) = bridge.setLocalMuted(value)
+
+    fun sendChat(text: String) = repository.sendChat(text)
+
     fun connect() = repository.connect()
 
     fun disconnect() {
@@ -112,7 +124,8 @@ class ListenTogetherViewModel(
     fun createRoom() {
         val name = _displayName.value.trim()
         if (!formIsReady(roomFormProblems(name))) return
-        whenConnected { repository.createRoom(name) }
+        val shared = _sharedControl.value
+        whenConnected { repository.createRoom(name, sharedControl = shared) }
     }
 
     fun joinRoom() {

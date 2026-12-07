@@ -319,10 +319,10 @@ class SharedViewModel(
                             // A live stream's "total" is the seek window mpv reports, and it grows with
                             // every new segment — not a new length, so it must not re-run what a new
                             // length triggers (this fired every few seconds for as long as one played).
-                            val sameLiveStream = old.first.isLive && new.first.isLive
-                            (old.first.total.toString() + old.second.songEntity?.videoId).hashCode() ==
-                                (new.first.total.toString() + new.second.songEntity?.videoId).hashCode() ||
-                                (sameLiveStream && old.second.songEntity?.videoId == new.second.songEntity?.videoId)
+                            sameTimelineRefreshKey(
+                                old.first.total, old.first.isLive, old.second.songEntity?.videoId,
+                                new.first.total, new.first.isLive, new.second.songEntity?.videoId,
+                            )
                         }.collectLatest {
                             val nowPlaying = it.second
                             val timeline = it.first
@@ -1003,8 +1003,10 @@ class SharedViewModel(
     }
 
     fun loadSharedMediaItem(videoId: String) {
+        if (!ensureRoomControlAllowed()) return
         viewModelScope.launch {
             val localSong = songRepository.getSongById(videoId).firstOrNull()
+            if (!ensureRoomControlAllowed()) return@launch
             if (localSong != null) {
                 val track = localSong.toTrack()
                 mediaPlayerHandler.setQueueData(
@@ -1023,6 +1025,7 @@ class SharedViewModel(
                     val track = response.data
                     when (response) {
                         is Resource.Success if (track != null) -> {
+                            if (!ensureRoomControlAllowed()) return@collectLatest
                             mediaPlayerHandler.setQueueData(
                                 QueueData.Data(
                                     listTracks = arrayListOf(track),
@@ -1051,7 +1054,9 @@ class SharedViewModel(
         type: String,
         index: Int? = null,
     ) {
+        if (!ensureRoomControlAllowed()) return
         viewModelScope.launch {
+            if (!ensureRoomControlAllowed()) return@launch
             mediaPlayerHandler.clearMediaItems()
             songRepository.insertSong(track.toSongEntity()).lastOrNull()?.let {
                 println("insertSong: $it")
@@ -1071,6 +1076,7 @@ class SharedViewModel(
                 )
             }
             withContext(Dispatchers.Main) {
+                if (!ensureRoomControlAllowed()) return@withContext
                 mediaPlayerHandler.addMediaItem(track.toGenericMediaItem(), playWhenReady = type != RECOVER_TRACK_QUEUE)
             }
 
@@ -1112,6 +1118,7 @@ class SharedViewModel(
 
     fun onUIEvent(uiEvent: UIEvent) =
         viewModelScope.launch {
+            if (uiEvent !is UIEvent.UpdateVolume && uiEvent != UIEvent.ToggleLike && !ensureRoomControlAllowed()) return@launch
             when (uiEvent) {
                 UIEvent.Backward -> {
                     mediaPlayerHandler.onPlayerEvent(
@@ -1380,6 +1387,7 @@ class SharedViewModel(
     }
 
     fun stopPlayer() {
+        if (!ensureRoomControlAllowed()) return
         lyricsRequest.cancel()
         _nowPlayingScreenData.value = NowPlayingScreenData.initial()
         _nowPlayingState.value = null
@@ -2114,10 +2122,12 @@ class SharedViewModel(
     }
 
     fun addListToQueue(listTrack: ArrayList<Track>) {
+        if (!ensureRoomControlAllowed()) return
         viewModelScope.launch {
             // A radio, a mix or an Endless queue has no end to append to, so a single song (the swipe
             // on a song row) goes right after the current one instead.
             val endlessQueue = dataStoreManager.endlessQueue.first() == TRUE
+            if (!ensureRoomControlAllowed()) return@launch
             if (listTrack.size == 1 && mediaPlayerHandler.queueData.value.addToQueueBlock(endlessQueue) != null) {
                 mediaPlayerHandler.playNext(listTrack.first())
                 makeToast(getString(Res.string.play_next))

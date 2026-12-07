@@ -6,7 +6,6 @@ import com.maxrave.domain.data.model.listentogether.RoomTrack
 import com.maxrave.domain.data.player.GenericMediaItem
 import com.maxrave.domain.data.player.GenericMediaMetadata
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
-import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.mediaservice.handler.SimpleMediaState
 import com.maxrave.domain.repository.ListenTogetherRepository
 import com.maxrave.logger.Logger
@@ -14,6 +13,9 @@ import kotlin.math.abs
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.delay
@@ -38,6 +40,20 @@ private data class RoomSnapshot(
     val isPlaying: Boolean,
     val position: Long,
     val queueIds: List<String>,
+    val originUserId: String,
+)
+
+private data class BarrierSnapshot(
+    val enabled: Boolean,
+    val roomEpoch: Long,
+    val track: RoomTrack?,
+    val active: Boolean,
+    val generation: Long,
+    val waitingFor: List<String>,
+    val selfUserId: String,
+    val playing: Boolean,
+    val position: Long,
+    val startAt: Long,
 )
 
 /**
@@ -69,10 +85,30 @@ class ListenTogetherPlaybackBridge(
     private val handler: MediaPlayerHandler,
     private val scope: CoroutineScope,
 ) {
+    private val _localMuted = MutableStateFlow(false)
+    val localMuted = _localMuted.asStateFlow()
+    val castState = handler.castState
+
+    /** Local output only; it does not alter room transport or the saved volume. */
+    fun setLocalMuted(muted: Boolean) {
+        scope.launch(Dispatchers.Main) {
+            if (muted && (!repository.room.value.inRoom || handler.castState.value.isRemote)) return@launch
+            handler.player.roomMuted = muted
+            _localMuted.value = muted
+        }
+    }
+
     private var started = false
+    // Every bridge collector runs on Main, so these flags are confined to one thread. A short
+    // quiet window catches player notifications emitted just after an asynchronous remote load.
+    // It is a mitigation, not proof of echo-free playback on every player implementation.
     private var applyingRemote = false
+    private var remoteQuietUntilMs = 0L
+    private fun suppressLocalEcho(): Boolean = applyingRemote || PROCESS_START.elapsedNow().inWholeMilliseconds < remoteQuietUntilMs
     private var lastPublishedTrackId: String? = null
     private var lastAppliedTrackId: String? = null
+    private var lastReportedBarrierGeneration = 0L
+    private var lastReportedBarrierEpoch = -1L
     private var lastAppliedQueueIds: List<String> = emptyList()
 
     /**
@@ -87,16 +123,25 @@ class ListenTogetherPlaybackBridge(
         if (started) return
         started = true
         Logger.i(TAG, "Playback bridge started")
-        scope.launch { suppressCrossfadeWhileInRoom() }
-        scope.launch { watchRoomForGuests() }
-        scope.launch { resyncGuestOnResume() }
-        scope.launch { publishCurrentStateOnJoin() }
-        scope.launch { publishStateWhenSomeoneArrives() }
-        scope.launch { publishQueueAsHost() }
-        scope.launch { publishTrackChangesAsHost() }
-        scope.launch { publishPlayPauseAsHost() }
-        scope.launch { publishSeeksAsHost() }
-        scope.launch { answerBufferBarrier() }
+        scope.launch(Dispatchers.Main) { suppressCrossfadeWhileInRoom() }
+        scope.launch(Dispatchers.Main) {
+            repository.room.map { it.inRoom && !it.isHost && !it.sharedControl }
+                .distinctUntilChanged().collect { handler.roomGuestControlsRestricted = it }
+        }
+        scope.launch(Dispatchers.Main) {
+            handler.castState.collect { if (it.isRemote) setLocalMuted(false) }
+        }
+        scope.launch(Dispatchers.Main) { watchRoomForGuests() }
+        scope.launch(Dispatchers.Main) { watchSynchronizedRoom() }
+        scope.launch(Dispatchers.Main) { requestPeriodicStrictSync() }
+        scope.launch(Dispatchers.Main) { resyncGuestOnResume() }
+        scope.launch(Dispatchers.Main) { publishCurrentStateOnJoin() }
+        scope.launch(Dispatchers.Main) { publishStateWhenSomeoneArrives() }
+        scope.launch(Dispatchers.Main) { publishQueueAsHost() }
+        scope.launch(Dispatchers.Main) { publishTrackChangesAsHost() }
+        scope.launch(Dispatchers.Main) { publishPlayPauseAsHost() }
+        scope.launch(Dispatchers.Main) { publishSeeksAsHost() }
+        scope.launch(Dispatchers.Main) { answerBufferBarrier() }
     }
 
     /**
@@ -112,7 +157,14 @@ class ListenTogetherPlaybackBridge(
             .collect { inRoom ->
                 withContext(Dispatchers.Main) { handler.player.crossfadeSuppressed = inRoom }
                 if (!inRoom) {
+                    setLocalMuted(false)
+                    lastReportedBarrierGeneration = 0L
+                    lastReportedBarrierEpoch = -1L
                     lastRoomPlaying = false
+                    lastAppliedTrackId = null
+                    lastAppliedQueueIds = emptyList()
+                    lastPublishedTrackId = null
+                    remoteQuietUntilMs = 0L
                 } else if (!repository.room.value.isHost) {
                     // Ask for the live position the moment we are in. The state pushed on join
                     // carries the position as of the host's LAST command, which can be minutes old
@@ -140,7 +192,7 @@ class ListenTogetherPlaybackBridge(
             .distinctUntilChanged()
             .collect { locallyPlaying ->
                 val room = repository.room.value
-                if (!room.inRoom || room.isHost || applyingRemote) return@collect
+                if (!room.inRoom || room.waitForAll || room.isHost || room.sharedControl || suppressLocalEcho()) return@collect
                 if (!locallyPlaying) {
                     Logger.i(TAG, "Guest paused locally — leaving the room running")
                     return@collect
@@ -162,12 +214,15 @@ class ListenTogetherPlaybackBridge(
                     isPlaying = it.isPlaying,
                     position = it.position,
                     queueIds = it.queue.map { t -> t.id },
-                ) to (it.inRoom && !it.isHost)
+                    originUserId = it.lastActionOriginUserId,
+                ) to (it.inRoom && !it.waitForAll && (!it.isHost || it.sharedControl) &&
+                    (!it.sharedControl || it.lastActionOriginUserId.isBlank() || it.lastActionOriginUserId != it.selfUserId))
             }
             .distinctUntilChanged()
             .collect { (snapshot, shouldFollow) ->
                 if (!shouldFollow) return@collect
                 val (track, isPlaying, position, queueIds) = snapshot
+                if (track == null) return@collect
                 Logger.i(TAG, "Room says: track=${track?.id} playing=$isPlaying pos=$position queue=${queueIds.size}")
                 applyingRemote = true
                 try {
@@ -187,6 +242,7 @@ class ListenTogetherPlaybackBridge(
                         val sameTrack = track.id == lastAppliedTrackId
                         lastAppliedTrackId = track.id
                         lastAppliedQueueIds = queueIds
+                        lastPublishedTrackId = track.id
                         // Decided BEFORE loading, not corrected afterwards: loading with a hardcoded
                         // playWhenReady=true and letting applyTransport pause it is a race, and the
                         // guest wins it by starting to play in a room the host has paused.
@@ -208,9 +264,137 @@ class ListenTogetherPlaybackBridge(
                 } catch (e: Exception) {
                     Logger.e(TAG, "Failed to apply remote state: ${e.message}")
                 } finally {
+                    remoteQuietUntilMs = PROCESS_START.elapsedNow().inWholeMilliseconds + REMOTE_ECHO_GRACE_MS
                     applyingRemote = false
                 }
             }
+    }
+
+    /**
+     * Experimental strict barrier follower. Every participant, including the host and the
+     * originator, pauses, prepares the same track, and acknowledges the exact generation.
+     * This is intentionally not considered device-verified: readiness and async player
+     * transitions must still be exercised on Android and Windows.
+     */
+    private suspend fun watchSynchronizedRoom() {
+        repository.room.map { room ->
+            BarrierSnapshot(
+                enabled = room.inRoom && room.waitForAll,
+                roomEpoch = room.roomEpoch,
+                track = room.currentTrack,
+                active = room.barrierActive,
+                generation = room.barrierGeneration,
+                waitingFor = room.waitingFor,
+                selfUserId = room.selfUserId,
+                playing = room.isPlaying,
+                position = room.position,
+                startAt = room.barrierStartAt,
+            )
+        }.distinctUntilChanged().collectLatest { snap ->
+            val track = snap.track ?: return@collectLatest
+            if (!snap.enabled || track.id.isBlank()) return@collectLatest
+            try {
+                if (snap.active) {
+                    applyingRemote = true
+                    try {
+                        // Set the intent synchronously before the asynchronous native pause/load.
+                        if (handler.player.playWhenReady || handler.player.isPlaying) handler.player.playWhenReady = false
+                        if (handler.player.currentMediaItem?.mediaId != track.id && lastAppliedTrackId != track.id) {
+                            // Commit these markers only after load scheduling succeeds; a cancelled
+                            // collectLatest must not leave the new track marked as already loaded.
+                            playTrack(track, keepPosition = 0L, playWhenReady = false)
+                            lastAppliedTrackId = track.id
+                            lastAppliedQueueIds = repository.room.value.queue.map { it.id }
+                            lastPublishedTrackId = track.id
+                        } else if (handler.player.currentMediaItem?.mediaId == track.id) {
+                            lastAppliedTrackId = track.id
+                        }
+                    } finally {
+                        remoteQuietUntilMs = PROCESS_START.elapsedNow().inWholeMilliseconds + REMOTE_ECHO_GRACE_MS
+                        applyingRemote = false
+                    }
+                    val shouldReport = snap.generation > 0L && snap.selfUserId in snap.waitingFor &&
+                        !(lastReportedBarrierEpoch == snap.roomEpoch && lastReportedBarrierGeneration == snap.generation)
+                    if (shouldReport) {
+                        // Actual native readiness, not the adapter's optimistic UI READY state.
+                        // No timeout: unplayable media or an unavailable readiness signal waits.
+                        while (handler.castState.value.isRemote || handler.nowPlaying.value?.mediaId != track.id ||
+                            !handler.player.isRoomPlaybackPrepared(track.id)) {
+                            enforceBarrierPause()
+                            delay(100L)
+                        }
+                        if (!handler.player.isRoomPlaybackReady(track.id, snap.position)) {
+                            applyingRemote = true
+                            try { handler.player.seekTo(snap.position) } finally {
+                                remoteQuietUntilMs = PROCESS_START.elapsedNow().inWholeMilliseconds + REMOTE_ECHO_GRACE_MS
+                                applyingRemote = false
+                            }
+                        }
+                        while (handler.castState.value.isRemote || handler.nowPlaying.value?.mediaId != track.id ||
+                            !handler.player.isRoomPlaybackReady(track.id, snap.position)) {
+                            enforceBarrierPause()
+                            delay(100L)
+                        }
+                        while (!session.reportPoleReady(track.id, snap.generation)) delay(1_000L)
+                        lastReportedBarrierEpoch = snap.roomEpoch
+                        lastReportedBarrierGeneration = snap.generation
+                    }
+                    // Keep the local device paused after acknowledging until the server releases.
+                    // This is a safety net, not yet a replacement for routing host intent to the
+                    // server while waiting; that user-control path still needs explicit work.
+                    while (true) {
+                        enforceBarrierPause()
+                        delay(100L)
+                    }
+                } else if (snap.generation > 0L) {
+                    if (snap.playing && snap.startAt > 0L) {
+                        // Never start ahead of the server's scheduled instant. If the clock
+                        // isn't calibrated, wait rather than guessing; a late client seeks
+                        // to the server-projected position when it finally starts.
+                        while (session.serverNow() == null) delay(100L)
+                        val waitMs = (snap.startAt - (session.serverNow() ?: snap.startAt)).coerceAtLeast(0L)
+                        if (waitMs > 0L) delay(waitMs)
+                    }
+                    applyingRemote = true
+                    try { applyTransport(snap.playing, snap.position) } finally {
+                        remoteQuietUntilMs = PROCESS_START.elapsedNow().inWholeMilliseconds + REMOTE_ECHO_GRACE_MS
+                        applyingRemote = false
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e(TAG, "Synchronized room playback failed: ${e.message}")
+            }
+        }
+    }
+
+    private fun enforceBarrierPause() {
+        if (!handler.player.playWhenReady && !handler.player.isPlaying) return
+        applyingRemote = true
+        try { handler.player.playWhenReady = false } finally {
+            remoteQuietUntilMs = PROCESS_START.elapsedNow().inWholeMilliseconds + REMOTE_ECHO_GRACE_MS
+            applyingRemote = false
+        }
+    }
+
+    /**
+     * Request a fresh authoritative timeline after the scheduled start. The
+     * normal follower applies the returned position only if the gap exceeds
+     * SEEK_TOLERANCE_MS. Never request while a barrier is active or before the
+     * scheduled instant; a sync snapshot must not start a player early.
+     */
+    private suspend fun requestPeriodicStrictSync() {
+        while (true) {
+            delay(10_000L)
+            val room = repository.room.value
+            val now = session.serverNow() ?: continue
+            if (!room.inRoom || !room.isConnected || !room.waitForAll || room.barrierActive ||
+                !room.isPlaying || room.barrierGeneration <= 0L || room.barrierStartAt <= 0L ||
+                now - room.barrierStartAt < 3_000L || handler.castState.value.isRemote ||
+                room.currentTrack?.id != handler.player.currentMediaItem?.mediaId) continue
+            session.requestSync()
+        }
     }
 
     private suspend fun applyTransport(
@@ -334,24 +518,25 @@ class ListenTogetherPlaybackBridge(
             .distinctUntilChanged()
             .collect { count ->
                 val state = repository.room.value
-                if (state.inRoom && state.isHost && count > 1) publishSnapshot()
+                if (state.inRoom && !state.waitForAll && state.isHost && count > 1 && (!state.sharedControl || state.currentTrack == null)) publishSnapshot()
             }
     }
 
     /** Republishes the queue whenever the host's own queue changes. */
     private suspend fun publishQueueAsHost() {
         handler.queueData
-            .map { (it as? QueueData.Data)?.listTracks?.map { t -> t.videoId }.orEmpty() }
+            .map { it?.data?.listTracks?.map { t -> t.videoId }.orEmpty() }
             .distinctUntilChanged()
             .collect { ids ->
                 val state = repository.room.value
-                if (!state.inRoom || !state.isHost || applyingRemote || ids.isEmpty()) return@collect
+                if (!state.canControlPlayback || suppressLocalEcho() || ids.isEmpty()) return@collect
+                if (state.sharedControl && ids == state.queue.map { it.id }) return@collect
                 publishQueue()
             }
     }
 
     private fun publishQueue() {
-        val data = handler.queueData.value as? QueueData.Data ?: return
+        val data = handler.queueData.value?.data ?: return
         val tracks = data.listTracks.map { it.toTrackInfo() }
         if (tracks.isEmpty()) return
         session.sendQueue(tracks, data.playlistName.orEmpty())
@@ -362,21 +547,31 @@ class ListenTogetherPlaybackBridge(
         val item = handler.nowPlaying.value ?: return
         if (item.mediaId.isBlank()) return
         lastPublishedTrackId = item.mediaId
-        val data = handler.queueData.value as? QueueData.Data
+        val data = handler.queueData.value?.data
+        val strict = repository.room.value.waitForAll
+        val intendedPlay = handler.player.playWhenReady || handler.player.isPlaying
+        val position = handler.player.currentPosition
+        if (strict && intendedPlay) {
+            applyingRemote = true
+            try { handler.player.playWhenReady = false } finally {
+                remoteQuietUntilMs = PROCESS_START.elapsedNow().inWholeMilliseconds + REMOTE_ECHO_GRACE_MS
+                applyingRemote = false
+            }
+        }
         session.sendPlaybackAction(
             action = PlaybackActions.CHANGE_TRACK,
             trackId = item.mediaId,
-            position = handler.player.currentPosition,
+            position = position,
             trackInfo = item.toTrackInfo(),
             queue = data?.listTracks.orEmpty().map { it.toTrackInfo() },
             queueTitle = data?.playlistName.orEmpty(),
+            trackPlayIntent = if (strict) intendedPlay else null,
         )
-        // A second command, because change_track alone does not say whether it is running —
-        // the server explicitly sets IsPlaying=false on a track change.
-        session.sendPlaybackAction(
-            action = if (handler.player.playWhenReady) PlaybackActions.PLAY else PlaybackActions.PAUSE,
+        // Legacy rooms do not carry play intent on change-track.
+        if (!strict) session.sendPlaybackAction(
+            action = if (intendedPlay) PlaybackActions.PLAY else PlaybackActions.PAUSE,
             trackId = "",
-            position = handler.player.currentPosition,
+            position = position,
             trackInfo = null,
         )
         Logger.i(TAG, "Published current state to the room: ${item.mediaId}")
@@ -388,11 +583,20 @@ class ListenTogetherPlaybackBridge(
             .distinctUntilChanged { old, new -> old.mediaId == new.mediaId }
             .collect { item ->
                 val state = repository.room.value
-                if (!state.inRoom || !state.isHost || applyingRemote) return@collect
+                if (!state.canControlPlayback || suppressLocalEcho()) return@collect
                 if (item.mediaId == lastPublishedTrackId) return@collect
+                if (state.sharedControl && item.mediaId == state.currentTrack?.id) return@collect
                 lastPublishedTrackId = item.mediaId
                 Logger.i(TAG, "Host publishing track change: ${item.mediaId}")
-                val data = handler.queueData.value as? QueueData.Data
+                val intendedPlay = handler.player.playWhenReady || handler.player.isPlaying || state.isPlaying
+                if (state.waitForAll && intendedPlay) {
+                    applyingRemote = true
+                    try { handler.player.playWhenReady = false } finally {
+                        remoteQuietUntilMs = PROCESS_START.elapsedNow().inWholeMilliseconds + REMOTE_ECHO_GRACE_MS
+                        applyingRemote = false
+                    }
+                }
+                val data = handler.queueData.value?.data
                 session.sendPlaybackAction(
                     action = PlaybackActions.CHANGE_TRACK,
                     trackId = item.mediaId,
@@ -400,7 +604,9 @@ class ListenTogetherPlaybackBridge(
                     trackInfo = item.toTrackInfo(),
                     queue = data?.listTracks.orEmpty().map { it.toTrackInfo() },
                     queueTitle = data?.playlistName.orEmpty(),
+                    trackPlayIntent = if (state.waitForAll) intendedPlay else null,
                 )
+                if (state.waitForAll) return@collect
                 // change_track alone leaves the room paused: the server sets IsPlaying=false on
                 // every track change. The host's own controlState does NOT change when one playing
                 // track follows another, so nothing else would ever send this and guests would load
@@ -423,7 +629,8 @@ class ListenTogetherPlaybackBridge(
                             delay(PLAY_SETTLE_POLL_MS)
                         }
                     } != null
-                if (started) {
+                if (started && !suppressLocalEcho() && repository.room.value.canControlPlayback &&
+                    handler.nowPlaying.value?.mediaId == item.mediaId) {
                     session.sendPlaybackAction(
                         action = PlaybackActions.PLAY,
                         trackId = "",
@@ -440,12 +647,13 @@ class ListenTogetherPlaybackBridge(
             .distinctUntilChanged()
             .collect { isPlaying ->
                 val state = repository.room.value
-                if (!state.inRoom || !state.isHost || applyingRemote) return@collect
+                if (!state.canControlPlayback || suppressLocalEcho() || (state.waitForAll && state.barrierActive)) return@collect
                 // A host that merely buffers reports isPlaying=false, indistinguishable from a
                 // user pause — and publishing it stops the WHOLE room on one device's hiccup.
                 // playWhenReady carries the intent, so a dip where the two disagree is not news.
                 val intent = handler.player.playWhenReady
                 if (isPlaying != intent) return@collect
+                if (state.sharedControl && state.currentTrack != null && state.isPlaying == intent) return@collect
                 Logger.i(TAG, "Host publishing ${if (intent) "PLAY" else "PAUSE"}")
                 session.sendPlaybackAction(
                     action = if (intent) PlaybackActions.PLAY else PlaybackActions.PAUSE,
@@ -482,12 +690,13 @@ class ListenTogetherPlaybackBridge(
             lastAt = now
 
             val state = repository.room.value
-            if (!state.inRoom || !state.isHost || applyingRemote) return@collect
+            if (!state.canControlPlayback || suppressLocalEcho()) return@collect
             if (previousAt == 0L) return@collect
 
             val elapsed = now - previousAt
             val expected = previous + if (handler.player.isPlaying) elapsed else 0L
             if (kotlin.math.abs(progress - expected) < SEEK_DETECT_MS) return@collect
+            if (state.sharedControl && abs(progress - session.positionAt(state.position, state.isPlaying)) < SEEK_DETECT_MS) return@collect
 
             Logger.i(TAG, "Host publishing SEEK to $progress (expected ~$expected)")
             session.sendPlaybackAction(
@@ -511,13 +720,14 @@ class ListenTogetherPlaybackBridge(
         repository.room
             .map { it.waitingFor to it.currentTrack?.id }
             .distinctUntilChanged()
-            .collect { (waitingFor, trackId) ->
+            .collectLatest { (waitingFor, trackId) ->
                 val state = repository.room.value
-                if (trackId.isNullOrBlank() || !state.inRoom) return@collect
-                if (state.selfUserId !in waitingFor) return@collect
-                // bufferedPercentage, not isPlaying: the barrier asks whether the track is loaded,
-                // and playback is exactly what it is holding back.
-                if (handler.player.bufferedPercentage >= READY_BUFFER_PERCENT) {
+                if (trackId.isNullOrBlank() || !state.inRoom || state.waitForAll || state.selfUserId !in waitingFor) return@collectLatest
+                // The first notification may arrive before buffering finishes. Keep watching until
+                // ready (or the room/barrier changes), rather than checking just once and freezing.
+                withTimeoutOrNull(BUFFER_READY_WAIT_MS) {
+                    while (handler.player.bufferedPercentage < READY_BUFFER_PERCENT ||
+                        handler.nowPlaying.value?.mediaId != trackId) delay(200L)
                     session.reportBufferReady(trackId)
                 }
             }
@@ -570,5 +780,7 @@ class ListenTogetherPlaybackBridge(
          */
         const val SEEK_DETECT_MS = 2_500L
         const val READY_BUFFER_PERCENT = 5
+        const val BUFFER_READY_WAIT_MS = 30_000L
+        const val REMOTE_ECHO_GRACE_MS = 1_200L
     }
 }
