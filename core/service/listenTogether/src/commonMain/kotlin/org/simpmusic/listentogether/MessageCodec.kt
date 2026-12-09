@@ -71,14 +71,16 @@ internal class MessageCodec(
      *
      * An unknown type returns null instead of throwing — Metrolist may add message types before we
      * do, and a client that dies on an unrecognised frame cannot share a room with a newer one.
-     * `chat` is deliberately in this list even though SimpMusic draws no chat UI: a Metrolist user
-     * in the room WILL send it.
+     * PoleMusic chat is a separate negotiated extension; unknown messages are ignored.
      */
     fun decodePayload(
         msgType: String,
         payloadBytes: ByteArray,
     ): Any? =
         when (msgType) {
+            MessageTypes.POLE_BARRIER -> decode(PoleBarrierPayload.serializer(), payloadBytes)
+            MessageTypes.POLE_READY -> decode(PoleReadyPayload.serializer(), payloadBytes)
+            MessageTypes.POLE_CHAT -> decode(PoleChatPayload.serializer(), payloadBytes)
             MessageTypes.CREATE_ROOM -> decode(CreateRoomPayload.serializer(), payloadBytes)
             MessageTypes.JOIN_ROOM -> decode(JoinRoomPayload.serializer(), payloadBytes)
             MessageTypes.APPROVE_JOIN -> decode(ApproveJoinPayload.serializer(), payloadBytes)
@@ -121,6 +123,8 @@ internal class MessageCodec(
 
     private fun encodePayload(payload: Any): ByteArray =
         when (payload) {
+            is PoleReadyPayload -> proto.encodeToByteArray(PoleReadyPayload.serializer(), payload)
+            is PoleChatPayload -> proto.encodeToByteArray(PoleChatPayload.serializer(), payload)
             is CreateRoomPayload -> proto.encodeToByteArray(CreateRoomPayload.serializer(), payload)
             is JoinRoomPayload -> proto.encodeToByteArray(JoinRoomPayload.serializer(), payload)
             is LeaveRoomPayload -> ByteArray(0)

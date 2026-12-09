@@ -61,6 +61,8 @@ sealed interface ListenTogetherEvent {
         val serverVersion: String,
         val compressionEnabled: Boolean,
         val resumed: Boolean,
+        /** Feature names accepted by the server for this connection. */
+        val features: List<String> = emptyList(),
     ) : ListenTogetherEvent
 
     /** One decoded protocol message. [payload] is null for types this client does not model. */
@@ -109,6 +111,8 @@ class ListenTogetherClient(
         PROCESS_START.elapsedNow().inWholeMilliseconds
     },
     dispatcher: CoroutineContext = Dispatchers.Default,
+    /** Opt-in extensions; empty keeps the legacy protocol behavior. */
+    private val requestedFeatures: List<String> = emptyList(),
 ) : CoroutineScope {
     override val coroutineContext: CoroutineContext = SupervisorJob() + dispatcher
 
@@ -237,7 +241,10 @@ class ListenTogetherClient(
 
         try {
             coroutineScope {
-                val reader = launch { readFrames(live) }
+                // Do not dispatch room frames until Connected with this handshake's features
+                // has been emitted. A reconnect response can otherwise overtake that event.
+                val handshakePublished = CompletableDeferred<Unit>()
+                val reader = launch { readFrames(live, handshakePublished) }
 
                 // The handshake is an ordinary message, so it can only be answered once the reader
                 // is running — hence the reader starts first and completes `pending` from there.
@@ -248,6 +255,7 @@ class ListenTogetherClient(
                         supportsProtobuf = true,
                         supportsCompression = true,
                         clientVersion = clientVersion,
+                        features = requestedFeatures,
                     ),
                 )
                 val caps =
@@ -277,9 +285,11 @@ class ListenTogetherClient(
                         serverVersion = caps.serverVersion,
                         compressionEnabled = caps.supportsCompression,
                         resumed = token != null,
+                        features = caps.features,
                     ),
                 )
 
+                handshakePublished.complete(Unit)
                 val pinger = launch { pingLoop() }
                 reader.join()
                 pinger.cancel()
@@ -294,7 +304,7 @@ class ListenTogetherClient(
         }
     }
 
-    private suspend fun readFrames(live: DefaultClientWebSocketSession) {
+    private suspend fun readFrames(live: DefaultClientWebSocketSession, handshakePublished: CompletableDeferred<Unit>) {
         for (frame in live.incoming) {
             // Metrolist's server writes BinaryMessage exclusively; anything else is not ours.
             if (frame !is Frame.Binary) continue
@@ -309,6 +319,7 @@ class ListenTogetherClient(
             val (type, payloadBytes) = decoded
             val payload = codec.decodePayload(type, payloadBytes)
             handleMessage(type, payload)
+            if (type == MessageTypes.SERVER_CAPABILITIES) handshakePublished.await()
         }
         Logger.i(TAG, "Read loop ended; socket closed")
     }
@@ -421,12 +432,8 @@ class ListenTogetherClient(
     }
 
     companion object {
-        /**
-         * The one public server, run by "Nyx" and already shared by several Metrolist forks.
-         * Rooms are only shared by clients pointed at the SAME server, so this default is what
-         * makes SimpMusic interoperable out of the box.
-         */
-        const val DEFAULT_SERVER_URL = "wss://metroserverx.meowery.eu/ws"
+        /** Named TLS tunnel; an explicitly configured custom server still takes precedence. */
+        const val DEFAULT_SERVER_URL = "wss://listen.polemusic.cc.cd/ws"
 
         /** Anchors the default monotonic source; see [elapsedRealtime]. */
         private val PROCESS_START = TimeSource.Monotonic.markNow()

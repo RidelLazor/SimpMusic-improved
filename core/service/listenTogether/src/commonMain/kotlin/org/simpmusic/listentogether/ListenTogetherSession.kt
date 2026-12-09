@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,9 +54,25 @@ data class ListenTogetherState(
     val roomCode: String? = null,
     val selfUserId: String = "",
     val isHost: Boolean = false,
+    /** Set only after a server has acknowledged the PoleMusic extension. */
+    val sharedControl: Boolean = false,
+    val waitForAll: Boolean = false,
+    val roomEpoch: Long = 0L,
+    val barrierActive: Boolean = false,
+    /** Intended play state while the server is holding the timeline. */
+    val barrierPlayIntent: Boolean = false,
+    val barrierGeneration: Long = 0L,
+    val barrierStartAt: Long = 0L,
+    /** Strict-mode ordering fence shared by actions, barriers and snapshots. */
+    val serverRevision: Long = 0L,
+    val serverFeatures: List<String> = emptyList(),
+    /** This room/request must satisfy the public-beta policy, including after reconnect. */
+    internal val betaPolicyRequired: Boolean = false,
+    val lastActionOriginUserId: String = "",
     val members: List<RoomMember> = emptyList(),
     val joinRequests: List<PendingJoin> = emptyList(),
     val suggestions: List<PendingSuggestion> = emptyList(),
+    val chatMessages: List<PoleChatPayload> = emptyList(),
     val currentTrack: TrackInfo? = null,
     val isPlaying: Boolean = false,
     val position: Long = 0L,
@@ -110,6 +127,40 @@ class ListenTogetherSession(
 
     private var pump: Job? = null
 
+    private data class OutgoingPlayback(val roomCode: String, val userId: String, val payload: PlaybackActionPayload)
+    private val outgoingPlayback = Channel<OutgoingPlayback>(capacity = 128)
+
+    private val hostTrackActions = setOf(
+        PlaybackActions.SEEK, PlaybackActions.SKIP_NEXT, PlaybackActions.SKIP_PREV, PlaybackActions.CHANGE_TRACK,
+    )
+
+
+    init {
+        // Preserve local capture order, especially change-track followed by play. Discard commands
+        // captured for a room or member that has since changed, rather than replaying after leave.
+        launch {
+            for (item in outgoingPlayback) {
+                val s = _state.value
+                if (s.roomCode != item.roomCode || s.selfUserId != item.userId ||
+                    !s.isConnected || !(s.isHost || s.sharedControl)) continue
+                if (!s.isHost && item.payload.action in hostTrackActions) continue
+                if (!client.send(MessageTypes.PLAYBACK_ACTION, item.payload)) {
+                    _state.update { it.copy(error = "Playback update could not be sent") }
+                }
+            }
+        }
+    }
+
+    private fun enqueuePlayback(payload: PlaybackActionPayload) {
+        val s = _state.value
+        val room = s.roomCode ?: return
+        if (!s.isConnected || !(s.isHost || s.sharedControl)) return
+        if (!s.isHost && payload.action in hostTrackActions) return
+        if (outgoingPlayback.trySend(OutgoingPlayback(room, s.selfUserId, payload)).isFailure) {
+            _state.update { it.copy(error = "Too many playback updates; try again") }
+        }
+    }
+
     /** Host-side conveniences from settings; both default off, matching the design's toggles. */
     var autoApproveJoins: Boolean = false
     var autoApproveSuggestions: Boolean = false
@@ -128,27 +179,51 @@ class ListenTogetherSession(
         _state.value = ListenTogetherState()
     }
 
-    fun createRoom(username: String) =
+    fun createRoom(username: String, sharedControl: Boolean = false, requireBetaFeatures: Boolean = false) =
         launch {
+            if (requireBetaFeatures && (!sharedControl || !BetaRoomPolicy.supports(_state.value.serverFeatures))) {
+                _state.update { it.copy(error = "This server cannot create a beta room with shared play and queue, wait-for-everyone, and chat.") }
+                return@launch
+            }
+            if (sharedControl && !listOf("pole_shared_control_v1", "origin_tag").all { it in _state.value.serverFeatures }) {
+                _state.update { it.copy(error = "This server does not support shared control") }
+                return@launch
+            }
+            // Negotiate the loading barrier only where the server supports it.
+            // The current public server uses the compatible legacy room protocol.
+            val strictLoading = "pole_wait_for_all_v3" in _state.value.serverFeatures
             pendingUsername = username.trim()
-            client.send(MessageTypes.CREATE_ROOM, CreateRoomPayload(username = pendingUsername))
+            _state.update { it.copy(betaPolicyRequired = requireBetaFeatures, error = null) }
+            if (!client.send(MessageTypes.CREATE_ROOM, CreateRoomPayload(username = pendingUsername, poleSharedControl = sharedControl, poleWaitForAll = strictLoading))) {
+                _state.update { it.copy(betaPolicyRequired = false, error = "Not connected") }
+            }
         }
 
     fun joinRoom(
         roomCode: String,
         username: String,
+        requireBetaFeatures: Boolean = false,
     ) = launch {
+        if (requireBetaFeatures && !BetaRoomPolicy.supports(_state.value.serverFeatures)) {
+            _state.update { it.copy(error = "This server cannot join a beta room with shared play and queue, wait-for-everyone, and chat.") }
+            return@launch
+        }
         pendingUsername = username.trim()
         val code = roomCode.trim().uppercase()
-        _state.update { it.copy(pendingJoinCode = code, error = null) }
+        _state.update { it.copy(pendingJoinCode = code, betaPolicyRequired = requireBetaFeatures, error = null) }
         val sent = client.send(MessageTypes.JOIN_ROOM, JoinRoomPayload(roomCode = code, username = pendingUsername))
         if (!sent) {
-            _state.update { it.copy(pendingJoinCode = null, error = "Not connected") }
+            _state.update { it.copy(pendingJoinCode = null, betaPolicyRequired = false, error = "Not connected") }
         }
     }
 
-    /** Gives up on a join that has not been answered. Local only — the server needs no message. */
-    fun cancelJoin() = _state.update { it.copy(pendingJoinCode = null) }
+    /** Close a beta join attempt so a late approval cannot silently join after cancellation. */
+    fun cancelJoin() {
+        if (_state.value.betaPolicyRequired && _state.value.pendingJoinCode != null) {
+            client.disconnect()
+            _state.value = ListenTogetherState()
+        } else _state.update { it.copy(pendingJoinCode = null) }
+    }
 
     fun leaveRoom() =
         launch {
@@ -159,14 +234,36 @@ class ListenTogetherSession(
                 it.copy(
                     roomCode = null,
                     isHost = false,
+                    sharedControl = false,
+                    betaPolicyRequired = false,
+                    waitForAll = false, barrierActive = false, barrierGeneration = 0L, barrierStartAt = 0L, serverRevision = 0L,
+                    lastActionOriginUserId = "",
                     members = emptyList(),
                     joinRequests = emptyList(),
                     suggestions = emptyList(),
+                    chatMessages = emptyList(),
                     currentTrack = null,
+                    queue = emptyList(),
+                    isPlaying = false,
+                    position = 0L,
+                    lastActionServerTime = 0L,
                     waitingFor = emptyList(),
                 )
             }
         }
+
+    fun sendChat(text: String) = launch {
+        val current = _state.value
+        val message = text.trim().take(250)
+        if (!current.inRoom || !current.isConnected || message.isBlank()) return@launch
+        if ("pole_chat_v1" !in current.serverFeatures) {
+            _state.update { it.copy(error = "This server does not support room chat") }
+            return@launch
+        }
+        if (!client.send(MessageTypes.POLE_CHAT, PoleChatPayload(text = message))) {
+            _state.update { it.copy(error = "Message could not be sent") }
+        }
+    }
 
     fun approveJoin(userId: String) =
         launch {
@@ -216,9 +313,9 @@ class ListenTogetherSession(
         trackInfo: TrackInfo?,
         queue: List<TrackInfo> = emptyList(),
         queueTitle: String = "",
-    ) = launch {
-        client.send(
-            MessageTypes.PLAYBACK_ACTION,
+        trackPlayIntent: Boolean? = null,
+    ) {
+        enqueuePlayback(
             PlaybackActionPayload(
                 action = action,
                 trackId = trackId,
@@ -230,6 +327,7 @@ class ListenTogetherSession(
                 // its own next song and the room splits one track later.
                 queue = queue,
                 queueTitle = queueTitle,
+                poleTrackIntent = when (trackPlayIntent) { null -> 0; false -> 1; true -> 2 },
                 capturedAtServerTime = client.serverNow() ?: 0L,
             ),
         )
@@ -239,9 +337,8 @@ class ListenTogetherSession(
     fun sendQueue(
         tracks: List<TrackInfo>,
         queueTitle: String,
-    ) = launch {
-        client.send(
-            MessageTypes.PLAYBACK_ACTION,
+    ) {
+        enqueuePlayback(
             PlaybackActionPayload(
                 action = PlaybackActions.SYNC_QUEUE,
                 queue = tracks,
@@ -250,6 +347,11 @@ class ListenTogetherSession(
             ),
         )
     }
+
+    fun serverNow(): Long? = client.serverNow()
+
+    suspend fun reportPoleReady(trackId: String, generation: Long): Boolean =
+        client.send(MessageTypes.POLE_READY, PoleReadyPayload(trackId, generation))
 
     /** See `ServerClock.positionAt` — corrects a room position for time spent in flight. */
     fun positionAt(
@@ -276,6 +378,7 @@ class ListenTogetherSession(
     fun clearError() = _state.update { it.copy(error = null) }
 
     fun release() {
+        outgoingPlayback.close()
         client.release()
         pump = null
     }
@@ -285,15 +388,24 @@ class ListenTogetherSession(
 
     private fun onEvent(event: ListenTogetherEvent) {
         when (event) {
-            is ListenTogetherEvent.Connected ->
-                _state.update { it.copy(connection = ConnectionState.Connected(event.serverVersion)) }
+            is ListenTogetherEvent.Connected -> {
+                if (_state.value.betaPolicyRequired && !BetaRoomPolicy.supports(event.features)) {
+                    rejectIncompatibleBetaRoom()
+                } else _state.update { it.copy(connection = ConnectionState.Connected(event.serverVersion), serverFeatures = event.features) }
+            }
 
             is ListenTogetherEvent.ClockReady -> Unit
 
             is ListenTogetherEvent.Disconnected ->
                 _state.update {
                     if (event.willRetry) {
-                        it.copy(connection = ConnectionState.Connecting)
+                        it.copy(
+                            connection = ConnectionState.Connecting,
+                            barrierActive = it.waitForAll,
+                            barrierGeneration = if (it.waitForAll) 0L else it.barrierGeneration,
+                            barrierStartAt = if (it.waitForAll) 0L else it.barrierStartAt,
+                            waitingFor = if (it.waitForAll) emptyList() else it.waitingFor,
+                        )
                     } else {
                         // Losing the socket loses the room with it; leaving the room UI up would
                         // offer controls that silently do nothing.
@@ -305,18 +417,53 @@ class ListenTogetherSession(
         }
     }
 
+    private fun rejectIncompatibleBetaRoom() {
+        client.disconnect() // also forgets the reconnect token
+        val message = "This room does not support the required beta controls, waiting, and chat."
+        _state.value = ListenTogetherState(connection = ConnectionState.Failed(message), error = message)
+    }
+
     private fun onMessage(
         type: String,
         payload: Any?,
     ) {
+        // Discard already-buffered room frames after a policy rejection/explicit disconnect.
+        if (_state.value.connection is ConnectionState.Failed || _state.value.connection is ConnectionState.Disconnected) return
         when (type) {
+            MessageTypes.POLE_CHAT -> {
+                val p = payload as? PoleChatPayload ?: return
+                _state.update { current ->
+                    if (!current.inRoom || p.userId.isBlank() || p.text.isBlank()) current
+                    else current.copy(chatMessages = (current.chatMessages + p).takeLast(100))
+                }
+            }
+
             MessageTypes.ROOM_CREATED -> {
                 val p = payload as? RoomCreatedPayload ?: return
+                val current = _state.value
+                if (current.betaPolicyRequired && !BetaRoomPolicy.accepts(current.serverFeatures, p.poleSharedControl, p.poleWaitForAll)) {
+                    rejectIncompatibleBetaRoom(); return
+                }
                 _state.update {
                     it.copy(
                         roomCode = p.roomCode,
+                        chatMessages = emptyList(),
                         selfUserId = p.userId,
                         isHost = true,
+                        sharedControl = p.poleSharedControl,
+                        waitForAll = p.poleWaitForAll,
+                        roomEpoch = it.roomEpoch + 1L,
+                        serverRevision = 0L,
+                        barrierActive = false,
+                        barrierGeneration = 0L,
+                        barrierStartAt = 0L,
+                        waitingFor = emptyList(),
+                        currentTrack = null,
+                        queue = emptyList(),
+                        isPlaying = false,
+                        position = 0L,
+                        lastActionServerTime = 0L,
+                        lastActionOriginUserId = "",
                         // The server sends no member list for a brand-new room: the host is alone
                         // in it, and USER_JOINED carries everyone who arrives afterwards.
                         members = listOf(RoomMember(p.userId, pendingUsername, isHost = true, isConnected = true)),
@@ -326,22 +473,75 @@ class ListenTogetherSession(
 
             MessageTypes.JOIN_APPROVED -> {
                 val p = payload as? JoinApprovedPayload ?: return
+                val current = _state.value
+                if (current.betaPolicyRequired && (current.pendingJoinCode != p.roomCode ||
+                    !BetaRoomPolicy.accepts(current.serverFeatures, p.state?.poleSharedControl == true, p.state?.poleWaitForAll == true))) {
+                    rejectIncompatibleBetaRoom(); return
+                }
                 // Ask for the current state explicitly: JoinApproved carries whatever the server
                 // last heard, which is nothing at all if the host has not issued a command yet.
                 launch { client.send(MessageTypes.REQUEST_SYNC, null) }
                 _state.update {
                     it.copy(
                         roomCode = p.roomCode,
+                        chatMessages = emptyList(),
                         selfUserId = p.userId,
                         isHost = false,
+                        sharedControl = p.state?.poleSharedControl ?: false,
+                        waitForAll = p.state?.poleWaitForAll ?: false,
+                        roomEpoch = it.roomEpoch + 1L,
+                        serverRevision = p.state?.revision ?: 0L,
+                        barrierActive = p.state?.poleWaitForAll == true && p.state.currentTrack != null,
+                        barrierGeneration = 0L,
+                        barrierStartAt = 0L,
+                        waitingFor = emptyList(),
                         pendingJoinCode = null,
                         members = p.state?.users.orEmpty().map { u -> u.toMember() },
                         queue = p.state?.queue.orEmpty(),
                         currentTrack = p.state?.currentTrack,
                         isPlaying = p.state?.isPlaying ?: false,
                         position = p.state?.position ?: 0L,
+                        lastActionServerTime = p.state?.lastUpdate ?: 0L,
+                        lastActionOriginUserId = "",
                     )
                 }
+            }
+
+            MessageTypes.RECONNECTED -> {
+                val p = payload as? ReconnectedPayload ?: return
+                val restored = p.state
+                val current = _state.value
+                if (current.betaPolicyRequired && (current.roomCode != p.roomCode ||
+                    !BetaRoomPolicy.accepts(current.serverFeatures, restored?.poleSharedControl == true, restored?.poleWaitForAll == true))) {
+                    rejectIncompatibleBetaRoom(); return
+                }
+                if (restored == null) return
+                _state.update {
+                    it.copy(
+                        roomCode = p.roomCode,
+                        selfUserId = p.userId,
+                        isHost = p.isHost,
+                        sharedControl = restored.poleSharedControl,
+                        waitForAll = restored.poleWaitForAll,
+                        roomEpoch = it.roomEpoch + 1L,
+                        // The reconnect snapshot precedes the new barrier frame.
+                        // Keep strict playback paused in the gap.
+                        barrierActive = restored.poleWaitForAll && restored.currentTrack != null,
+                        barrierGeneration = 0L,
+                        barrierStartAt = 0L,
+                        serverRevision = restored.revision,
+                        waitingFor = emptyList(),
+                        pendingJoinCode = null,
+                        members = restored.users.map { user -> user.toMember() },
+                        queue = restored.queue,
+                        currentTrack = restored.currentTrack,
+                        isPlaying = restored.isPlaying,
+                        position = restored.position,
+                        lastActionServerTime = restored.lastUpdate,
+                        lastActionOriginUserId = "",
+                    )
+                }
+                launch { client.send(MessageTypes.REQUEST_SYNC, null) }
             }
 
             MessageTypes.JOIN_REJECTED ->
@@ -410,9 +610,15 @@ class ListenTogetherSession(
                         error = (payload as? KickedPayload)?.reason ?: "Removed from the room",
                     )
 
+            MessageTypes.POLE_BARRIER -> {
+                val p = payload as? PoleBarrierPayload ?: return
+                _state.update { it.applyPoleBarrier(p) }
+            }
+
             MessageTypes.BUFFER_WAIT -> {
                 val p = payload as? BufferWaitPayload ?: return
                 _state.update { s ->
+                    if (s.waitForAll) return@update s
                     s.copy(
                         waitingFor = p.waitingFor,
                         members = s.members.map { it.copy(isBuffering = it.userId in p.waitingFor) },
@@ -421,38 +627,16 @@ class ListenTogetherSession(
             }
 
             MessageTypes.BUFFER_COMPLETE ->
-                _state.update { s -> s.copy(waitingFor = emptyList(), members = s.members.map { it.copy(isBuffering = false) }) }
+                _state.update { s -> if (s.waitForAll) s else s.copy(waitingFor = emptyList(), members = s.members.map { it.copy(isBuffering = false) }) }
 
             MessageTypes.SYNC_STATE -> {
                 val p = payload as? SyncStatePayload ?: return
-                _state.update {
-                    it.copy(
-                        currentTrack = p.currentTrack,
-                        isPlaying = p.isPlaying,
-                        position = p.position,
-                        // Only replace the queue when the server actually sent one — sync_state
-                        // with an empty queue means "nothing to say", not "the queue is empty".
-                        queue = p.queue.ifEmpty { it.queue },
-                    )
-                }
+                _state.update { it.applySyncSnapshot(p) }
             }
 
             MessageTypes.SYNC_PLAYBACK, MessageTypes.PLAYBACK_ACTION -> {
                 val p = payload as? PlaybackActionPayload ?: return
-                _state.update {
-                    it.copy(
-                        currentTrack = p.trackInfo ?: it.currentTrack,
-                        isPlaying =
-                            when (p.action) {
-                                PlaybackActions.PAUSE -> false
-                                PlaybackActions.PLAY -> true
-                                else -> it.isPlaying
-                            },
-                        position = if (p.action == PlaybackActions.SYNC_QUEUE) it.position else p.position,
-                        queue = p.queue.ifEmpty { it.queue },
-                        lastActionServerTime = p.capturedAtServerTime,
-                    )
-                }
+                _state.update { it.applyPlaybackUpdate(p) }
             }
 
             MessageTypes.SUGGESTION_RECEIVED -> {

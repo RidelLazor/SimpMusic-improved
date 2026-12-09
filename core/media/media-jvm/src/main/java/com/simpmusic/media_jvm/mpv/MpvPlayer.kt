@@ -410,6 +410,25 @@ class MpvPlayer private constructor(
     @Volatile
     private var pausedFlag = true
 
+    private val roomReadiness = MpvRoomReadiness()
+
+    /** Readiness is based on native state, never the optimistic UI position. */
+    internal fun roomPrepared(): Boolean {
+        if (isReleased) return false
+        // mpv sends an observed-property event only on change. After a seek, the cache duration
+        // may be numerically unchanged and never be re-emitted, so sample it explicitly instead
+        // of waiting forever for a second change event. A failed native read stays unknown.
+        val buffered = try {
+            val mem = scratch.get()
+            if (lib.mpv_get_property(ctx, "demuxer-cache-duration", MpvFormat.DOUBLE, mem) < 0) null
+            else mem.getDouble(0).takeIf { it.isFinite() && it >= 0.0 }?.let(::secondsToMs)
+        } catch (_: Throwable) { null }
+        roomReadiness.setBufferedMs(buffered)
+        return roomReadiness.isPrepared()
+    }
+    internal fun roomReadyAt(positionMs: Long): Boolean = roomPrepared() && roomReadiness.isReadyAt(positionMs)
+    internal fun invalidateRoomSeek() = roomReadiness.beginSeek()
+
     @Volatile
     private var playbackRestarted = false
 
@@ -424,6 +443,9 @@ class MpvPlayer private constructor(
         observe("duration", MpvFormat.DOUBLE)
         observe("pause", MpvFormat.FLAG)
         observe("cache-buffering-state", MpvFormat.INT64)
+        observe("paused-for-cache", MpvFormat.FLAG)
+        observe("seeking", MpvFormat.FLAG)
+        observe("demuxer-cache-duration", MpvFormat.DOUBLE)
         if (videoFrames != null) observe("video-params/aspect", MpvFormat.DOUBLE)
 
         pumpThread =
@@ -498,12 +520,14 @@ class MpvPlayer private constructor(
         val listener = eventListener
         when (event.event_id) {
             MpvEventId.START_FILE -> {
+                roomReadiness.startFile()
                 playbackRestarted = false
                 lastEmittedPlaying = null
                 listener?.opening(this)
             }
 
             MpvEventId.END_FILE -> {
+                roomReadiness.endFile()
                 playbackRestarted = false
                 lastEmittedPlaying = null
                 val dataPtr = event.data
@@ -522,6 +546,10 @@ class MpvPlayer private constructor(
                 }
             }
 
+            MpvEventId.FILE_LOADED -> roomReadiness.fileLoaded()
+
+            MpvEventId.QUEUE_OVERFLOW -> roomReadiness.endFile() // lost events: fail closed
+
             MpvEventId.AUDIO_RECONFIG -> {
                 // The audio output was just (re)created, and `ao-volume` only becomes settable once
                 // it exists. An earlier setMasterVolume/setFadeVolume therefore may have fallen back
@@ -530,12 +558,16 @@ class MpvPlayer private constructor(
                 applyVolume()
             }
 
-            MpvEventId.SEEK -> listener?.seeking(this)
+            MpvEventId.SEEK -> {
+                roomReadiness.beginSeek()
+                listener?.seeking(this)
+            }
 
             MpvEventId.PLAYBACK_RESTART -> {
                 // Also fires after every seek, so it can't stand in for vlcj's playing() on its
                 // own — it only marks "output has (re)started"; the pause flag decides the rest.
                 playbackRestarted = true
+                roomReadiness.restart()
                 listener?.restarted(this)
                 maybeEmitPlayState()
             }
@@ -549,6 +581,25 @@ class MpvPlayer private constructor(
                     // the next file starts or has no video, and must clear the previous video's shape.
                     videoFrames?.setAspectRatio(prop.data?.takeIf { prop.format == MpvFormat.DOUBLE }?.getDouble(0))
                     return
+                }
+                // Update our fail-closed room state even when mpv says a property is unavailable.
+                val roomValue = prop.data
+                fun flag(): Boolean? = if (roomValue != null && prop.format == MpvFormat.FLAG) roomValue.getInt(0) != 0 else null
+                fun millis(): Long? {
+                    if (roomValue == null || prop.format != MpvFormat.DOUBLE) return null
+                    val seconds = roomValue.getDouble(0)
+                    return if (seconds.isFinite() && seconds >= 0.0) secondsToMs(seconds) else null
+                }
+                when (name) {
+                    "time-pos" -> roomReadiness.setPositionMs(millis())
+                    "duration" -> roomReadiness.setDurationMs(millis())
+                    "pause" -> roomReadiness.setPause(flag())
+                    "paused-for-cache" -> roomReadiness.setPausedForCache(flag())
+                    "seeking" -> roomReadiness.setSeeking(flag())
+                    "demuxer-cache-duration" -> roomReadiness.setBufferedMs(millis())
+                    "cache-buffering-state" -> roomReadiness.setBufferPercent(
+                        if (roomValue != null && prop.format == MpvFormat.INT64) roomValue.getLong(0).toInt() else null,
+                    )
                 }
                 // format == MPV_FORMAT_NONE (and data == null) means the value was unavailable.
                 val valuePtr = prop.data ?: return
@@ -1229,6 +1280,7 @@ class MpvPlayer private constructor(
     /** @param timeMs milliseconds, matching `VlcPlayer.seekTo`. mpv's `time-pos` is seconds. */
     fun seekTo(timeMs: Long) {
         if (isReleased) return
+        roomReadiness.beginSeek()
         // The seek's reset rebuilds the 8D graph from its string with n = 0 (see [syncEightD]).
         // Writing the live phase first makes that rebuild start on it, before any audio refills.
         if (eightDInstalled && eightDOrbit != null && eightDFadeOutEffect == null) applyAudioFilters()

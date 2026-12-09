@@ -359,27 +359,21 @@ data class PageIdToken(
 
 fun AccountSwitcherEndpointResponse.toListAccountInfo(): List<AccountInfo> {
     if (this.code == "SUCCESS" && this.data != null) {
-        val list = mutableListOf<AccountInfo>()
-        this.data.contents
-            ?.firstOrNull()
-            ?.accountSectionListRenderer
-            ?.contents
-            ?.firstOrNull()
-            ?.accountItemSectionRenderer
-            ?.contents
-            ?.forEach { content ->
-                content?.accountItem?.let { accountItem ->
-                    accountItem
-                        .toAccountInfo(
-                            email =
-                                accountItem.channelHandle
-                                    ?.simpleText ?: "",
-                        )?.let {
-                            list.add(it)
-                        }
+        val list = mutableListOf<Pair<Boolean, AccountInfo>>()
+        // Google can return multiple Google-account sections, each with multiple channel
+        // sections. Looking only at the first of each silently drops later accounts.
+        this.data.contents.orEmpty().forEach { section ->
+            section.accountSectionListRenderer?.contents.orEmpty().forEach { accountSection ->
+                accountSection?.accountItemSectionRenderer?.contents.orEmpty().forEach { content ->
+                    content?.accountItem?.let { accountItem ->
+                        accountItem.toAccountInfo(email = accountItem.channelHandle?.simpleText ?: "")
+                            ?.let { list.add((accountItem.isSelected == true) to it) }
+                    }
                 }
             }
-        return list
+        }
+        // Preserve Google's current selection rather than silently picking another channel.
+        return list.sortedByDescending { it.first }.map { it.second }
     } else {
         return emptyList()
     }

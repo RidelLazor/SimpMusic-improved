@@ -37,6 +37,41 @@ compose.resources {
     generateResClass = always
 }
 
+// The desktop OAuth client secret is a public installed-app identifier, but it is still kept out
+// of the repository: supply it through POLEMUSIC_GOOGLE_DESKTOP_SECRET (environment variable or
+// local.properties) and it is generated into a jvmMain-only source file. Android packages never
+// receive it, and a build without it just disables the desktop code exchange.
+val generatePoleDesktopCredentials by tasks.registering {
+    val outputDir = layout.buildDirectory.dir("generated/poleCredentials/jvmMain")
+    val localProperties = rootProject.layout.projectDirectory.file("local.properties")
+    val environmentSecret = providers.environmentVariable("POLEMUSIC_GOOGLE_DESKTOP_SECRET")
+    inputs.file(localProperties).withPropertyName("poleLocalProperties").optional()
+    inputs.property("environmentSecret", environmentSecret.orElse(""))
+    outputs.dir(outputDir)
+    doLast {
+        val fromFile = localProperties.asFile
+            .takeIf { it.isFile }
+            ?.readLines()
+            ?.firstOrNull { it.startsWith("POLEMUSIC_GOOGLE_DESKTOP_SECRET=") }
+            ?.substringAfter('=')
+            ?.trim()
+            ?.removeSurrounding("\"")
+            .orEmpty()
+        val secret = environmentSecret.orNull ?: fromFile
+        val target = outputDir.get().file("com/maxrave/simpmusic/google/GoogleDesktopClientSecret.kt").asFile
+        target.parentFile.mkdirs()
+        val escaped = secret.replace("\\", "\\\\").replace("\"", "\\\"")
+        target.writeText(
+            "// Generated from POLEMUSIC_GOOGLE_DESKTOP_SECRET. Do not edit or commit.\n" +
+                "package com.maxrave.simpmusic.google\n" +
+                "\n" +
+                "internal object GoogleDesktopClientSecret {\n" +
+                "    const val VALUE: String = \"$escaped\"\n" +
+                "}\n",
+        )
+    }
+}
+
 kotlin {
     compilerOptions {
         freeCompilerArgs.add("-Xwhen-guards")
@@ -72,6 +107,10 @@ kotlin {
     jvm()
 
     sourceSets {
+        // Generated at build time by generatePoleDesktopCredentials; jvmMain only.
+        jvmMain {
+            kotlin.srcDir(generatePoleDesktopCredentials)
+        }
         dependencies {
             val composeBom = project.dependencies.platform(libs.compose.bom)
             val koinBom = project.dependencies.platform(libs.koin.bom)
@@ -80,6 +119,11 @@ kotlin {
             implementation(libs.commons.io)
         }
         androidMain.dependencies {
+            // Official Google account authentication. Playlist authorization is a separate flow.
+            implementation("androidx.credentials:credentials:1.6.0")
+            implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
+            implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
+            implementation("com.google.android.gms:play-services-auth:22.0.0")
             api(project.dependencies.platform(libs.koin.bom))
             api(libs.koin.android)
             implementation(libs.koin.androidx.compose)
@@ -190,6 +234,9 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+        }
+        jvmTest.dependencies {
+            implementation("io.ktor:ktor-client-mock:${libs.versions.ktor.get()}")
         }
         jvmMain.dependencies {
             // Desktop app entry (main.kt), jpackage/Conveyor

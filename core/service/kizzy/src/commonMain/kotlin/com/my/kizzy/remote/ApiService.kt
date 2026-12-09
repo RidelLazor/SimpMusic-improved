@@ -11,7 +11,6 @@
  */
 package com.my.kizzy.remote
 
-import com.maxrave.ktorext.curl.CurlLogger
 import com.maxrave.logger.Logger
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
@@ -39,9 +38,7 @@ class ApiService {
                 encodeDefaults = true
             })
         }
-        install(CurlLogger) {
-            logger = { Logger.d("KizzyApi", it) }
-        }
+        // Avoid logging private image URLs and uploaded request contents.
         install(HttpTimeout) {
             connectTimeoutMillis = 30_000
             requestTimeoutMillis = 30_000

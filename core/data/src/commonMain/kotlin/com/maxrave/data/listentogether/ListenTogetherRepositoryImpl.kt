@@ -1,6 +1,7 @@
 package com.maxrave.data.listentogether
 
 import com.maxrave.domain.data.model.listentogether.ListenTogetherRoom
+import com.maxrave.domain.data.model.listentogether.RoomChatMessage
 import com.maxrave.domain.data.model.listentogether.RoomConnection
 import com.maxrave.domain.data.model.listentogether.RoomJoinRequest
 import com.maxrave.domain.data.model.listentogether.RoomMember
@@ -54,18 +55,21 @@ class ListenTogetherRepositoryImpl(
 
     override fun disconnect() = session.disconnect()
 
-    override fun createRoom(username: String) {
-        session.createRoom(username)
+    override fun createRoom(username: String, sharedControl: Boolean, requireBetaFeatures: Boolean) {
+        session.createRoom(username, sharedControl, requireBetaFeatures)
     }
 
     override fun joinRoom(
         roomCode: String,
         username: String,
+        requireBetaFeatures: Boolean,
     ) {
-        session.joinRoom(roomCode, username)
+        session.joinRoom(roomCode, username, requireBetaFeatures)
     }
 
     override fun cancelJoin() = session.cancelJoin()
+
+    override fun sendChat(text: String) { session.sendChat(text) }
 
     override fun leaveRoom() {
         session.leaveRoom()
@@ -112,9 +116,20 @@ private fun ListenTogetherState.toDomain() =
         roomCode = roomCode,
         selfUserId = selfUserId,
         isHost = isHost,
+        sharedControl = sharedControl,
+        waitForAll = waitForAll,
+        roomEpoch = roomEpoch,
+        barrierActive = barrierActive,
+        barrierPlayIntent = barrierPlayIntent,
+        serverRevision = serverRevision,
+        barrierGeneration = barrierGeneration,
+        barrierStartAt = barrierStartAt,
+        lastActionOriginUserId = lastActionOriginUserId,
         members = members.map { it.toDomain() },
         joinRequests = joinRequests.map { it.toDomain() },
         suggestions = suggestions.map { it.toDomain() },
+        chatMessages = chatMessages.map { RoomChatMessage(it.userId, it.username, it.text, it.serverTime) },
+        chatSupported = "pole_chat_v1" in serverFeatures,
         currentTrack = currentTrack?.toDomain(),
         queue = queue.map { it.toDomain() },
         isPlaying = isPlaying,

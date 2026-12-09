@@ -57,6 +57,17 @@ private val LightAppColors =
 
 val LocalAppColors = staticCompositionLocalOf { DarkAppColors }
 
+/** Optional visual treatment. Light/dark and accent remain independent user settings. */
+object PoleAppearance {
+    const val KEY = "pole_appearance_style"
+    const val POLISHED = "POLISHED"
+    const val MINIMAL = "MINIMAL"
+    const val BOLD = "BOLD"
+    const val GLASS = "GLASS"
+    const val EXPRESSIVE = "EXPRESSIVE"
+}
+val LocalPoleAppearance = staticCompositionLocalOf { PoleAppearance.POLISHED }
+
 /** PoleMusic artwork uses softer corners consistently across covers and thumbnails. */
 val ArtworkShape = RoundedCornerShape(16.dp)
 
@@ -179,6 +190,7 @@ fun AppTheme(
     themeColorSource: String = DataStoreManager.THEME_COLOR_DEFAULT,
     customThemeColor: Color? = null,
     liquidGlassEnabled: Boolean = true,
+    appearance: String = PoleAppearance.POLISHED,
     titleMarquee: Boolean = true,
     content:
         @Composable()
@@ -209,9 +221,10 @@ fun AppTheme(
                 isDark = isDark,
                 // AMOLED theme: MaterialKolor pins background/surface to #000 and onBackground/onSurface to #FFF.
                 isAmoled = isAmoled,
-                style = PaletteStyle.TonalSpot,
+                style = if (appearance == PoleAppearance.BOLD || appearance == PoleAppearance.EXPRESSIVE) PaletteStyle.Vibrant else PaletteStyle.TonalSpot,
                 modifyColorScheme = { cs ->
                     when {
+                        appearance == PoleAppearance.EXPRESSIVE -> cs
                         !isDark -> cs.withNeutralLightSurfaces()
                         !isAmoled && themeColorSource == DataStoreManager.THEME_COLOR_DEFAULT -> cs.withPoleDarkSurfaces()
                         else -> cs
@@ -232,7 +245,15 @@ fun AppTheme(
         }
     SystemBarAppearanceEffect(isDark)
     MaterialExpressiveTheme(
-        shapes = PoleShapes,
+        shapes = if (appearance == PoleAppearance.MINIMAL) Shapes(
+            extraSmall = RoundedCornerShape(4.dp), small = RoundedCornerShape(6.dp),
+            medium = RoundedCornerShape(8.dp), large = RoundedCornerShape(12.dp),
+            extraLarge = RoundedCornerShape(16.dp),
+        ) else if (appearance == PoleAppearance.EXPRESSIVE) Shapes(
+            extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(14.dp),
+            medium = RoundedCornerShape(22.dp), large = RoundedCornerShape(30.dp),
+            extraLarge = RoundedCornerShape(36.dp),
+        ) else PoleShapes,
         colorScheme = colorScheme,
         content = {
             CompositionLocalProvider(
@@ -244,6 +265,7 @@ fun AppTheme(
                 LocalAppColorScheme provides colorScheme,
                 LocalAppIsDark provides isDark,
                 LocalLiquidGlassEnabled provides liquidGlassEnabled,
+                LocalPoleAppearance provides appearance,
                 LocalTitleMarquee provides titleMarquee,
                 LocalIsAmoled provides isAmoled,
                 content = content,

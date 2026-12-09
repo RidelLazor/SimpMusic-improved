@@ -30,7 +30,6 @@ import com.maxrave.kotlinytmusicscraper.models.response.DownloadProgress
 import com.maxrave.kotlinytmusicscraper.models.response.RemoteConfig
 import com.maxrave.kotlinytmusicscraper.utils.parseCookieString
 import com.maxrave.kotlinytmusicscraper.utils.sha1
-import com.maxrave.ktorext.curl.CurlLogger
 import com.maxrave.ktorext.encoding.brotli
 import com.maxrave.ktorext.getEngine
 import com.maxrave.logger.Logger
@@ -92,6 +91,17 @@ import okio.buffer
 import okio.use
 import kotlin.time.ExperimentalTime
 
+// YouTube hashes the current UNIX time in seconds, not milliseconds. A session can have
+// __Secure-3PAPISID, SAPISID or __Secure-1PAPISID; never log the credential or cookie.
+internal fun youtubeAuthorization(cookie: String, epochSeconds: Long): String? {
+    val values = parseCookieString(cookie)
+    val secret = values["__Secure-3PAPISID"]?.takeIf { it.isNotBlank() }
+        ?: values["SAPISID"]?.takeIf { it.isNotBlank() }
+        ?: values["__Secure-1PAPISID"]?.takeIf { it.isNotBlank() }
+        ?: return null
+    return "SAPISIDHASH ${epochSeconds}_${sha1("$epochSeconds $secret https://music.youtube.com")}"
+}
+
 private const val TAG = "YouTubeScraperClient"
 private const val DOWNLOAD_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
@@ -114,7 +124,7 @@ class Ytmusic {
             expectSuccess = true
             install(HttpRedirect) {
                 checkHttpMethod = false
-                allowHttpsDowngrade = true
+                allowHttpsDowngrade = false
             }
             // Disable logging for download - significantly improves performance
             // Note: Don't install Logging plugin for download client
@@ -133,7 +143,6 @@ class Ytmusic {
     var cookie: String? = null
         set(value) {
             field = value
-            cookieMap = if (value == null) emptyMap() else parseCookieString(value)
             extractor.logIn(value)
         }
 
@@ -151,7 +160,6 @@ class Ytmusic {
     var tidalClientId: String = ""
     var tidalClientSecret: String = ""
 
-    private var cookieMap = emptyMap<String, String>()
 
     var proxy: ProxyConfig? = null
         set(value) {
@@ -171,9 +179,6 @@ class Ytmusic {
     private fun createClient() =
         HttpClient(getEngine()) {
             expectSuccess = true
-            install(CurlLogger) {
-                logger = { Logger.d(TAG, it) }
-            }
             // Every rejected sign-in on this client lands in the app log in one place. Host and path
             // only: the query and headers carry the cookie and the account.
             HttpResponseValidator {
@@ -188,11 +193,7 @@ class Ytmusic {
             }
             install(HttpRedirect) {
                 checkHttpMethod = false
-                allowHttpsDowngrade = true
-            }
-            install(Logging) {
-                logger = io.ktor.client.plugins.logging.Logger.DEFAULT
-                level = LogLevel.ALL
+                allowHttpsDowngrade = false
             }
             install(ContentNegotiation) {
                 protobuf()
@@ -234,14 +235,17 @@ class Ytmusic {
         setLogin: Boolean = false,
         isUsingReferer: Boolean = true,
         customCookie: String? = null,
+        accountDiscovery: Boolean = false,
     ) {
         contentType(ContentType.Application.Json)
         headers {
             append("X-Goog-Api-Format-Version", "1")
             append("X-YouTube-Client-Name", "${client.xClientName ?: 1}")
             append("X-YouTube-Client-Version", client.clientVersion)
-            append("X-Goog-Authuser", authUser.toString())
-            pageId?.let {
+            // Account discovery for a freshly supplied cookie must not reuse a previous
+            // session's selected brand page / account index.
+            append("X-Goog-Authuser", if (accountDiscovery) "0" else authUser.toString())
+            if (!accountDiscovery) pageId?.let {
                 append("X-Goog-Pageid", it)
             }
             append("x-origin", "https://music.youtube.com")
@@ -249,15 +253,13 @@ class Ytmusic {
                 append("Referer", client.referer)
             }
             if (setLogin) {
+                // The hash is bound to this Origin; X-Origin alone is not a substitute.
+                append(HttpHeaders.Origin, "https://music.youtube.com")
                 val cookie = customCookie ?: this@Ytmusic.cookie
                 cookie?.let { cookie ->
                     append("Cookie", cookie)
-                    if ("SAPISID" !in cookieMap || "__Secure-3PAPISID" !in cookieMap) return@let
-                    val currentTime = now().toInstant(TimeZone.currentSystemDefault()).epochSeconds / 1000
-                    val sapisidCookie = cookieMap["SAPISID"] ?: cookieMap["__Secure-3PAPISID"]
-                    val sapisidHash = sha1("$currentTime $sapisidCookie https://music.youtube.com")
-                    Logger.d(TAG, "SAPI SID Hash: SAPISIDHASH ${currentTime}_$sapisidHash")
-                    append("Authorization", "SAPISIDHASH ${currentTime}_$sapisidHash")
+                    youtubeAuthorization(cookie, now().toInstant(TimeZone.currentSystemDefault()).epochSeconds)
+                        ?.let { append("Authorization", it) }
                 }
             }
         }
@@ -267,14 +269,7 @@ class Ytmusic {
 
     @OptIn(ExperimentalTime::class)
     internal fun getAuthorizationHeader(): String? =
-        cookie?.let { cookie ->
-            if ("SAPISID" !in cookieMap || "__Secure-3PAPISID" !in cookieMap) null
-            val currentTime = now().toInstant(TimeZone.currentSystemDefault()).epochSeconds / 1000
-            val sapisidCookie = cookieMap["SAPISID"] ?: cookieMap["__Secure-3PAPISID"]
-            val sapisidHash = sha1("$currentTime $sapisidCookie https://music.youtube.com")
-            Logger.d(TAG, "SAPI SID Hash: SAPISIDHASH ${currentTime}_$sapisidHash")
-            "SAPISIDHASH ${currentTime}_$sapisidHash"
-        }
+        cookie?.let { youtubeAuthorization(it, now().toInstant(TimeZone.currentSystemDefault()).epochSeconds) }
 
     fun getNewPipePlayer(videoId: String): List<Pair<Int, String>> = extractor.newPipePlayer(videoId)
 
@@ -959,7 +954,7 @@ class Ytmusic {
 
     suspend fun getAccountSwitcherEndpoint(customCookie: String? = null) =
         httpClient.get("https://music.youtube.com/getAccountSwitcherEndpoint") {
-            ytClient(WEB_REMIX, setLogin = true, customCookie = customCookie)
+            ytClient(WEB_REMIX, setLogin = true, customCookie = customCookie, accountDiscovery = true)
         }
 
     suspend fun scrapeYouTube(videoId: String) =

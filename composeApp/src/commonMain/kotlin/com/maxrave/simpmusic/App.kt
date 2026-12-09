@@ -109,6 +109,8 @@ import com.maxrave.simpmusic.ui.theme.desktopPanelDark
 import com.maxrave.simpmusic.ui.theme.desktopWindowDark
 import com.maxrave.simpmusic.ui.theme.desktopWindowLight
 import com.maxrave.simpmusic.ui.theme.fontFamily
+import com.maxrave.simpmusic.ui.theme.poleSurface
+import com.maxrave.simpmusic.ui.theme.PoleAppearance
 import com.maxrave.simpmusic.ui.theme.parseThemeColorHex
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.utils.LISTEN_TOGETHER_APP_PATH
@@ -181,6 +183,8 @@ fun App(
     val isYouTubeLoggedIn by viewModel.getYouTubeLoggedIn().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val showMixForYouTab = isYouTubeLoggedIn == TRUE
 
+    val appearance by viewModel.getPoleAppearance().collectAsStateWithLifecycle(PoleAppearance.POLISHED)
+    val effectiveLiquidGlass = isLiquidGlassEnabled == TRUE || appearance == PoleAppearance.GLASS
     val themeMode by viewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_DARK)
     val themeColorSource by viewModel.getThemeColorSource().collectAsStateWithLifecycle(DataStoreManager.THEME_COLOR_DEFAULT)
     val customThemeColorHex by viewModel.getCustomThemeColor().collectAsStateWithLifecycle(DataStoreManager.DEFAULT_THEME_COLOR_HEX)
@@ -271,7 +275,8 @@ fun App(
                 Logger.d("MainActivity", "Discord callback, code present: ${!data.getQueryParameter("code").isNullOrEmpty()}")
                 viewModel.setIntent(null)
                 viewModel.completeDiscordLogin(data.toString())
-            } else if (data.host == "simpmusic.org" || data.scheme == "simpmusic") {
+            } else if (data.host == "simpmusic.org" || data.scheme == "simpmusic" ||
+                (data.scheme == "polemusic" && data.host == LISTEN_TOGETHER_APP_PATH)) {
                 // https://simpmusic.org/app/watch?v=VIDEO_ID
                 // https://simpmusic.org/app/playlist?list=PLAYLIST_ID
                 // https://simpmusic.org/app/channel/CHANNEL_ID
@@ -282,7 +287,7 @@ fun App(
                 // For simpmusic.org: segments = ["app", "watch"] → appPath = segments[1]
                 // For simpmusic://: host IS the appPath (e.g. host="watch"), segments = []
                 val appPath =
-                    if (data.scheme == "simpmusic") {
+                    if (data.scheme == "simpmusic" || data.scheme == "polemusic") {
                         data.host
                     } else {
                         segments.getOrNull(1)
@@ -542,7 +547,8 @@ fun App(
         themeColorSource = themeColorSource,
         customThemeColor = parseThemeColorHex(customThemeColorHex),
         // The setting governs Desktop too, the same as Android: off, every glass surface draws flat.
-        liquidGlassEnabled = isLiquidGlassEnabled == TRUE,
+        liquidGlassEnabled = effectiveLiquidGlass,
+        appearance = appearance,
         titleMarquee = titleMarquee,
     ) {
         if (!isOfficialBuild) {
@@ -557,7 +563,7 @@ fun App(
         // one shade back towards the middle, so the panels read as raised either way.
         val desktopWindow = if (isLightScheme) desktopWindowLight else desktopWindowDark
         val desktopPanel =
-            if (isLightScheme) MaterialTheme.colorScheme.surfaceContainer else desktopPanelDark
+            if (appearance == PoleAppearance.EXPRESSIVE || appearance == PoleAppearance.GLASS || isLightScheme) MaterialTheme.colorScheme.surfaceContainer else desktopPanelDark
 
         // Backdrop base must match the page, so glass over an empty area reads as the page itself.
         // On Desktop the page is the panel: its colour is painted outside the recorded layer, and
@@ -620,7 +626,7 @@ fun App(
                     Modifier
                         .fillMaxSize()
                         .then(
-                            if (isLiquidGlassEnabled == TRUE && !isTablet) {
+                            if (effectiveLiquidGlass && !isTablet) {
                                 Modifier.layerBackdrop(backdrop)
                             } else {
                                 Modifier
@@ -638,7 +644,7 @@ fun App(
                                 if (getPlatform() == Platform.Android) {
                                     Modifier
                                         // Glass keeps its 52dp card; the flat one is 56dp.
-                                        .height(if (isLiquidGlassEnabled == TRUE) 56.dp else 60.dp)
+                                        .height(if (effectiveLiquidGlass) 56.dp else 60.dp)
                                         .fillMaxWidth(0.8f)
                                         .padding(
                                             horizontal = 12.dp,
@@ -697,7 +703,7 @@ fun App(
                                     .then(
                                         // The Desktop capsule player's glass refracts this. Off, the capsule
                                         // draws flat and nothing reads the recording, so skip it.
-                                        if (isLiquidGlassEnabled == TRUE && isDesktopShell && isTablet && !isInFullscreen) {
+                                        if (effectiveLiquidGlass && isDesktopShell && isTablet && !isInFullscreen) {
                                             Modifier.layerBackdrop(backdrop)
                                         } else {
                                             Modifier
@@ -738,8 +744,7 @@ fun App(
                                             if (isDesktopShell) {
                                                 Modifier
                                                     .padding(start = 8.dp, top = desktopPanelTop, end = 8.dp, bottom = 8.dp)
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(desktopPanel)
+                                                    .poleSurface(RoundedCornerShape(if (appearance == PoleAppearance.EXPRESSIVE) 28.dp else 16.dp), desktopPanel)
                                             } else {
                                                 Modifier
                                             },
@@ -751,7 +756,7 @@ fun App(
                                             .then(
                                                 // Tablets record the capsule's source here; Desktop records it on
                                                 // the Row above, which takes in the sidebar as well.
-                                                if (isLiquidGlassEnabled == TRUE && !isDesktopShell && isTablet && !isInFullscreen) {
+                                                if (effectiveLiquidGlass && !isDesktopShell && isTablet && !isInFullscreen) {
                                                     Modifier.layerBackdrop(backdrop)
                                                 } else {
                                                     Modifier
@@ -837,13 +842,11 @@ fun App(
                                                 } else {
                                                     Modifier
                                                 },
-                                            ).clip(
-                                                RoundedCornerShape(12.dp),
                                             ).then(
                                                 if (isDesktopShell) {
-                                                    Modifier.background(desktopPanel)
+                                                    Modifier.poleSurface(RoundedCornerShape(if (appearance == PoleAppearance.EXPRESSIVE) 28.dp else 16.dp), desktopPanel)
                                                 } else {
-                                                    Modifier
+                                                    Modifier.clip(RoundedCornerShape(12.dp))
                                                 },
                                             ),
                                     ) {

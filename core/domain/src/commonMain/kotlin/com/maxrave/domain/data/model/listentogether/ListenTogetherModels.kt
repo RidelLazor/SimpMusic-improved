@@ -50,14 +50,33 @@ data class RoomSuggestion(
     val track: RoomTrack,
 )
 
+data class RoomChatMessage(
+    val userId: String,
+    val username: String,
+    val text: String,
+    val serverTime: Long,
+)
+
 data class ListenTogetherRoom(
     val connection: RoomConnection = RoomConnection.Disconnected,
     val roomCode: String? = null,
     val selfUserId: String = "",
     val isHost: Boolean = false,
+    /** Room creator selected everyone-controls rather than host-only. */
+    val sharedControl: Boolean = false,
+    val waitForAll: Boolean = false,
+    val roomEpoch: Long = 0L,
+    val barrierActive: Boolean = false,
+    val barrierPlayIntent: Boolean = false,
+    val serverRevision: Long = 0L,
+    val barrierGeneration: Long = 0L,
+    val barrierStartAt: Long = 0L,
+    val lastActionOriginUserId: String = "",
     val members: List<RoomMember> = emptyList(),
     val joinRequests: List<RoomJoinRequest> = emptyList(),
     val suggestions: List<RoomSuggestion> = emptyList(),
+    val chatMessages: List<RoomChatMessage> = emptyList(),
+    val chatSupported: Boolean = false,
     val currentTrack: RoomTrack? = null,
     val queue: List<RoomTrack> = emptyList(),
     val isPlaying: Boolean = false,
@@ -70,6 +89,7 @@ data class ListenTogetherRoom(
 ) {
     val inRoom: Boolean get() = roomCode != null
     val isConnected: Boolean get() = connection is RoomConnection.Connected
+    val canControlPlayback: Boolean get() = inRoom && (isHost || sharedControl)
 
     /** Names, not ids — "Waiting for Long" is the only useful phrasing of the barrier. */
     val waitingForNames: List<String>

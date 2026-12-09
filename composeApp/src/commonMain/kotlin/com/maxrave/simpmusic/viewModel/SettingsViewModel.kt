@@ -1600,8 +1600,8 @@ class SettingsViewModel(
                                                 isUsed = true,
                                             ),
                                         ).singleOrNull()
-                                        ?.let { account ->
-                                            Logger.d("getAllGoogleAccount", "inserted: $account")
+                                        ?.let {
+                                            Logger.d("getAllGoogleAccount", "Account inserted")
                                         }
                                     getAllGoogleAccount()
                                 } else {
@@ -1644,7 +1644,7 @@ class SettingsViewModel(
                             .updateGoogleAccountUsed(it.email, false)
                             .singleOrNull()
                             ?.let {
-                                Logger.d("getAllGoogleAccount", "set used: $it")
+                                Logger.d("getAllGoogleAccount", "Account usage updated")
                             }
                     }
                     dataStoreManager.putString("AccountName", accountInfoList.first().name)
@@ -1661,7 +1661,7 @@ class SettingsViewModel(
                             .getCookiesFromInternalDatabase(Config.YOUTUBE_MUSIC_MAIN_URL, getPackageName())
                             .toNetScapeString()
                     commonRepository.writeTextToFile(cookieItem, (getFileDir() + "/ytdlp-cookie.txt")).let {
-                        Logger.d("getAllGoogleAccount", "addAccount: write cookie file: $it")
+                        Logger.d("getAllGoogleAccount", "Cookie file write attempted")
                     }
                     accountInfoList.forEachIndexed { index, account ->
                         accountRepository
@@ -1682,7 +1682,7 @@ class SettingsViewModel(
                                 ),
                             ).firstOrNull()
                             ?.let {
-                                log("addAccount: inserted $it")
+                                log("addAccount: account inserted")
                             }
                     }
                     dataStoreManager.setLoggedIn(true)
@@ -1700,8 +1700,7 @@ class SettingsViewModel(
                 false
             }
         } catch (e: Exception) {
-            e.printStackTrace()
-            Logger.e("Auth", "YouTube: sign-in failed: ${e.message}")
+            Logger.e("Auth", "YouTube: sign-in failed")
             runBlocking {
                 dataStoreManager.setCookie(currentCookie, currentPageId, currentAuthUser)
                 dataStoreManager.setLoggedIn(currentLoggedIn)
@@ -1718,7 +1717,7 @@ class SettingsViewModel(
                         .updateGoogleAccountUsed(it.email, false)
                         .singleOrNull()
                         ?.let {
-                            Logger.d("getAllGoogleAccount", "set used: $it")
+                            Logger.d("getAllGoogleAccount", "Account usage updated")
                         }
                 }
                 dataStoreManager.putString("AccountName", acc.name)
@@ -1727,10 +1726,10 @@ class SettingsViewModel(
                     .updateGoogleAccountUsed(acc.email, true)
                     .singleOrNull()
                     ?.let {
-                        Logger.d("getAllGoogleAccount", "set used: $it")
+                        Logger.d("getAllGoogleAccount", "Account usage updated")
                     }
                 acc.netscapeCookie?.let { commonRepository.writeTextToFile(it, (getFileDir() + "/ytdlp-cookie.txt")) }.let {
-                    Logger.d("getAllGoogleAccount", "addAccount: write cookie file: $it")
+                    Logger.d("getAllGoogleAccount", "Cookie file write attempted")
                 }
                 dataStoreManager.setCookie(acc.cache ?: "", acc.pageId, acc.authUser)
                 dataStoreManager.setLoggedIn(true)
@@ -1744,7 +1743,7 @@ class SettingsViewModel(
                         .updateGoogleAccountUsed(it.email, false)
                         .singleOrNull()
                         ?.let {
-                            Logger.d("getAllGoogleAccount", "set used: $it")
+                            Logger.d("getAllGoogleAccount", "Account usage updated")
                         }
                 }
                 dataStoreManager.putString("AccountName", "")

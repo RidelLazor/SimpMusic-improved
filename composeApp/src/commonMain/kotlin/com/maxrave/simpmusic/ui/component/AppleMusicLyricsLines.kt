@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.maxrave.simpmusic.Platform
@@ -252,6 +253,8 @@ fun AppleMusicLyricsLineItem(
     isBacking: Boolean = false,
     hasFollowingBacking: Boolean = false,
     modifier: Modifier = Modifier,
+    fontSize: TextUnit = AppleMusicLyricFontSize,
+    lineHeight: TextUnit = AppleMusicLyricLineHeight,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Spacer(modifier = Modifier.height(if (isBacking) 2.dp else AppleMusicLyricGap))
@@ -261,8 +264,8 @@ fun AppleMusicLyricsLineItem(
             color = if (isCurrent) Color.White else AppleMusicInactiveLineColor,
             style =
                 typo().headlineLarge.copy(
-                    fontSize = if (isBacking) 18.sp else AppleMusicLyricFontSize,
-                    lineHeight = if (isBacking) 24.sp else AppleMusicLyricLineHeight,
+                    fontSize = if (isBacking) 18.sp else fontSize,
+                    lineHeight = if (isBacking) 24.sp else lineHeight,
                 ),
         )
         if (backingWords != null) {

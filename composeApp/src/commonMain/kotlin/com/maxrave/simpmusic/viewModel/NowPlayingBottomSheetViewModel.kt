@@ -308,13 +308,17 @@ class NowPlayingBottomSheetViewModel(
                 }
 
                 is NowPlayingBottomSheetUIEvent.PlayNext -> {
+                    if (!ensureRoomControlAllowed()) return@launch
                     val songEntity = songRepository.getSongById(songUIState.videoId).singleOrNull() ?: return@launch
+                    if (!ensureRoomControlAllowed()) return@launch
                     mediaPlayerHandler.playNext(songEntity.toTrack())
                     makeToast(getString(Res.string.play_next))
                 }
 
                 is NowPlayingBottomSheetUIEvent.AddToQueue -> {
+                    if (!ensureRoomControlAllowed()) return@launch
                     val songEntity = songRepository.getSongById(songUIState.videoId).singleOrNull() ?: return@launch
+                    if (!ensureRoomControlAllowed()) return@launch
                     mediaPlayerHandler.loadMoreCatalog(arrayListOf(songEntity.toTrack()), isAddToQueue = true)
                     makeToast(getString(Res.string.added_to_queue))
                 }

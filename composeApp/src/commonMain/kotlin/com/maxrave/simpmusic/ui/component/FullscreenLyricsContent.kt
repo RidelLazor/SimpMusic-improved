@@ -48,6 +48,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -84,7 +85,6 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.toggleMiniPlayer
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
-import com.maxrave.simpmusic.expect.ui.isLyricsBlurSupported
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.extension.KeepScreenOn
@@ -170,14 +170,7 @@ fun FullscreenLyricsContent(
     nowPlayingStyle: String,
     onDismiss: () -> Unit,
 ) {
-    // The Apple Music renderer applies its own gutter inside LyricsView — it has to, because the
-    // blur needs margin of its own to spill into and a caller-side gutter leaves it sliced flat at
-    // the edge. This sheet's own 50dp then stacked on top of it, insetting the text by 70dp.
-    val fullscreenLyricsStyle by sharedViewModel
-        .getLyricsStyle()
-        .collectAsStateWithLifecycle(DataStoreManager.LYRICS_STYLE_CLASSIC)
-    val fullscreenAppleLyrics =
-        fullscreenLyricsStyle == DataStoreManager.LYRICS_STYLE_APPLE_MUSIC && isLyricsBlurSupported()
+    // Fullscreen's immersive renderer owns the inner 20dp lyric gutter.
     val screenDataState by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
     val timelineState by sharedViewModel.timeline.collectAsStateWithLifecycle()
     // Same correction LyricsView applies to the sheet itself, so the line the share picker opens on
@@ -292,18 +285,25 @@ fun FullscreenLyricsContent(
             }
         } else {
             // Crossfade: RGB rainbow color cycling when transitioning between tracks
-            val infiniteTransition = rememberInfiniteTransition(label = "crossfadeRainbow")
-            val rainbowHue by infiniteTransition.animateFloat(
-                initialValue = 0f,
-                targetValue = 360f,
-                animationSpec =
-                    infiniteRepeatable(
-                        animation = tween(1000, easing = LinearEasing),
-                        repeatMode = RepeatMode.Restart,
-                    ),
-                label = "rainbowHue",
-            )
-            val rainbowColor = hsvToColor(rainbowHue, 1f, 1f)
+            // Only create the infinite animation during an actual crossfade. Otherwise it
+            // would invalidate this screen every frame even though the slider stays white.
+            val rainbowColor =
+                if (timelineState.isCrossfading) {
+                    val infiniteTransition = rememberInfiniteTransition(label = "crossfadeRainbow")
+                    val rainbowHue by infiniteTransition.animateFloat(
+                        initialValue = 0f,
+                        targetValue = 360f,
+                        animationSpec =
+                            infiniteRepeatable(
+                                animation = tween(1000, easing = LinearEasing),
+                                repeatMode = RepeatMode.Restart,
+                            ),
+                        label = "rainbowHue",
+                    )
+                    hsvToColor(rainbowHue, 1f, 1f)
+                } else {
+                    Color.White
+                }
             val sliderTrackColor by animateColorAsState(
                 targetValue = if (timelineState.isCrossfading) rainbowColor else Color.White,
                 animationSpec = tween(300),
@@ -325,6 +325,8 @@ fun FullscreenLyricsContent(
                 } else {
                     AnimatedLyricsGradientBackground(color = color, modifier = backgroundModifier)
                 }
+                // Keep lyric contrast reliable even for pale or saturated artwork palettes.
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
 
                 // ── Foreground content column ─────────────────────────────────────
                 Column(
@@ -495,11 +497,7 @@ fun FullscreenLyricsContent(
                                 // lyrics sitting further out than everything else on the page.
                                 .padding(
                                     horizontal =
-                                        if (fullscreenAppleLyrics) {
-                                            FULLSCREEN_LYRICS_GUTTER - AppleMusicLyricPaddingX
-                                        } else {
-                                            FULLSCREEN_LYRICS_GUTTER
-                                        },
+                                        FULLSCREEN_LYRICS_GUTTER - AppleMusicLyricPaddingX,
                                 ),
                     ) {
                         FullscreenLyricsList(
@@ -852,6 +850,7 @@ private fun FullscreenLyricsLandscape(
             } else {
                 AnimatedLyricsGradientBackground(color = color)
             }
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
         }
         Row(
             modifier =
@@ -914,7 +913,37 @@ private fun FullscreenLyricsLandscape(
                                     .size(artworkSize)
                                     .clip(ArtworkShape),
                         )
-                        Spacer(modifier = Modifier.height(20.dp))
+                        // A slim progress strip under the cover keeps the fullscreen layout useful
+                        // without putting a control panel behind the lyrics.
+                        val timeline by state.timelineFlow.collectAsStateWithLifecycle()
+                        val progress = if (timeline.total > 0L) {
+                            (timeline.current.toFloat() / timeline.total.toFloat()).coerceIn(0f, 1f)
+                        } else 0f
+                        Slider(
+                            value = progress,
+                            onValueChange = { actions.onUIEvent(UIEvent.UpdateProgress(it * 100f)) },
+                            enabled = timeline.total > 0L && !timeline.isLive,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(28.dp),
+                            colors = SliderDefaults.colors(
+                                thumbColor = Color.White,
+                                activeTrackColor = Color.White,
+                                inactiveTrackColor = Color.White.copy(alpha = 0.28f),
+                            ),
+                        )
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                            Text(
+                                text = if (timeline.isLive) "" else formatDuration(timeline.current),
+                                style = typo().bodySmall,
+                                color = Color.White.copy(alpha = 0.75f),
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = timeline.lengthLabel(),
+                                style = typo().bodySmall,
+                                color = Color.White.copy(alpha = 0.75f),
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
                         when (nowPlayingStyle) {
                             DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE ->
                                 NowPlayingExpressiveTheme(state = state) {
@@ -1156,6 +1185,7 @@ private fun FullscreenLyricsList(
                         modifier = Modifier.fillMaxSize(),
                         showScrollShadows = true,
                         backgroundColor = color,
+                        immersive = true,
                     )
                 }
             } else {

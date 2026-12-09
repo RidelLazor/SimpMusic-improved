@@ -1,7 +1,7 @@
 package com.maxrave.simpmusic.ui.screen.home
 
 /** Must match the order of the LazyColumn's keyed items, including platform-only sections. */
-internal fun settingSectionKeys(isAndroid: Boolean): List<String> = listOfNotNull(
+internal fun settingSectionKeys(isAndroid: Boolean, lastfmAvailable: Boolean = false): List<String> = listOfNotNull(
     "user_interface",
     "content",
     "audio".takeIf { isAndroid },
@@ -9,7 +9,9 @@ internal fun settingSectionKeys(isAndroid: Boolean): List<String> = listOfNotNul
     "listening_history",
     "lyrics",
     "AI",
-    "animated_artwork",
+    "spotify",
+    "discord",
+    "lastfm".takeIf { lastfmAvailable },
     "sponsor_block",
     "storage".takeIf { isAndroid },
     "backup",

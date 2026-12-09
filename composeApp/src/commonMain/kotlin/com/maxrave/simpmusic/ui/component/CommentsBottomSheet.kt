@@ -98,7 +98,6 @@ import simpmusic.composeapp.generated.resources.comments
 import simpmusic.composeapp.generated.resources.comments_load_error
 import simpmusic.composeapp.generated.resources.comments_log_in_hint
 import simpmusic.composeapp.generated.resources.comments_log_in_message
-import simpmusic.composeapp.generated.resources.comments_guest_read_only
 import simpmusic.composeapp.generated.resources.comments_turned_off
 import simpmusic.composeapp.generated.resources.go_to_log_in_page
 import simpmusic.composeapp.generated.resources.log_in
@@ -151,7 +150,7 @@ fun CommentsBottomSheet(
 
         // Signed out, every write asks to log in first.
         fun signedIn(write: () -> Unit) {
-            showLogIn = true
+            if (isLoggedIn) write() else showLogIn = true
         }
 
         val rowActions =
@@ -228,7 +227,7 @@ fun CommentsBottomSheet(
                                 )
                             }
                         }
-                        if (loaded && isLoggedIn) {
+                        if (loaded) {
                             // Keyed on the video: text typed for one track must not be sent to the next one.
                             key(uiState.videoId) {
                                 CommentInput(
@@ -256,9 +255,17 @@ fun CommentsBottomSheet(
             }
             if (showLogIn) {
                 AlertDialog(
-                    title = { Text(stringResource(Res.string.comments)) },
-                    text = { Text(stringResource(Res.string.comments_guest_read_only)) },
+                    title = { Text(stringResource(Res.string.log_in)) },
+                    text = { Text(stringResource(Res.string.comments_log_in_message)) },
                     confirmButton = {
+                        TextButton(onClick = {
+                            showLogIn = false
+                            onLogIn()
+                        }) {
+                            Text(stringResource(Res.string.go_to_log_in_page), color = LocalContentColor.current)
+                        }
+                    },
+                    dismissButton = {
                         TextButton(onClick = { showLogIn = false }) {
                             Text(stringResource(Res.string.cancel), color = LocalContentColor.current)
                         }
