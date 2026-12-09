@@ -22,15 +22,18 @@ interface ListenTogetherRepository {
 
     fun disconnect()
 
-    fun createRoom(username: String)
+    fun createRoom(username: String, sharedControl: Boolean = false, requireBetaFeatures: Boolean = false)
 
     fun joinRoom(
         roomCode: String,
         username: String,
+        requireBetaFeatures: Boolean = false,
     )
 
     /** Gives up on a join that has not been answered. Local only. */
     fun cancelJoin()
+
+    fun sendChat(text: String)
 
     fun leaveRoom()
 

@@ -4,6 +4,9 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabase.OPEN_READONLY
 import android.webkit.CookieManager
 import com.maxrave.domain.data.model.cookie.CookieItem
+import com.maxrave.domain.data.model.cookie.isYouTubeCookieDomain
+import com.maxrave.domain.data.model.cookie.isSafeCookieField
+import com.maxrave.domain.data.model.cookie.webViewExpiryUnixSeconds
 import java.io.File
 import java.net.Authenticator
 import java.net.PasswordAuthentication
@@ -35,6 +38,7 @@ actual fun getCookies(url: String, packageName: String): CookieItem {
                     CookieItem.NAME,
                     CookieItem.VALUE,
                     CookieItem.SECURE,
+                    "is_httponly",
                 )
             CookieManager.getInstance().flush()
             val cookieList = mutableListOf<CookieItem.Content>()
@@ -52,8 +56,8 @@ actual fun getCookies(url: String, packageName: String): CookieItem {
                 .query(
                     "cookies",
                     projection,
-                    null,
-                    null,
+                    "host_key = ? OR host_key = ? OR host_key LIKE ?",
+                    arrayOf("youtube.com", ".youtube.com", "%.youtube.com"),
                     null,
                     null,
                     null,
@@ -66,16 +70,22 @@ actual fun getCookies(url: String, packageName: String): CookieItem {
                         val secure = getLong(getColumnIndexOrThrow(CookieItem.SECURE)) == 1L
                         val hostKey = getString(getColumnIndexOrThrow(CookieItem.HOST))
 
-                        val host = if (hostKey[0] != '.') ".$hostKey" else hostKey
+                        val httpOnly = getLong(getColumnIndexOrThrow("is_httponly")) == 1L
+                        // Never export cookies for other websites, broaden host-only scope, or
+                        // write arbitrary tabs/newlines into the Netscape format.
+                        if (!isYouTubeCookieDomain(hostKey) || name.isBlank() ||
+                            !path.startsWith("/") ||
+                            listOf(hostKey, name, value, path).any { !isSafeCookieField(it) }) continue
                         cookieList.add(
                             CookieItem.Content(
-                                domain = host,
+                                domain = hostKey,
                                 name = name,
                                 value = value,
                                 isSecure = secure,
-                                expiresUtc = expiry,
-                                hostKey = host,
+                                expiresUtc = webViewExpiryUnixSeconds(expiry),
+                                hostKey = hostKey,
                                 path = path,
+                                isHttpOnly = httpOnly,
                             ),
                         )
                     }

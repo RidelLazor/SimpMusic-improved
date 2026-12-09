@@ -52,7 +52,7 @@ internal class CommonRepositoryImpl(
         dataStoreManager: DataStoreManager,
         isDevBuild: Boolean,
     ) {
-        // Do not attach a previously saved yt-dlp cookie file in guest mode.
+        // Guest mode must not attach a leftover cookie file from a previous account.
         youTube.cookiePath = null
         coroutineScope.launch {
             val resetSpotifyToken =
@@ -81,10 +81,17 @@ internal class CommonRepositoryImpl(
             val ytCookieJob =
                 launch {
                     dataStoreManager.cookie.distinctUntilChanged().collectLatest { cookie ->
+                        // Drop the old file before switching account or entering guest mode.
+                        youTube.cookiePath = null
                         if (cookie.isNotEmpty()) {
                             youTube.cookie = cookie
                             youTube.visitorData()?.let {
                                 youTube.visitorData = it
+                            }
+                            localDataSource.getUsedGoogleAccount()?.netscapeCookie?.takeIf { it.isNotBlank() }?.let {
+                                if (writeTextToFile(it, cookiePath)) {
+                                    youTube.cookiePath = cookiePath.toPath()
+                                }
                             }
                         } else {
                             youTube.cookie = null
@@ -96,6 +103,12 @@ internal class CommonRepositoryImpl(
                 launch {
                     dataStoreManager.pageId.distinctUntilChanged().collectLatest { pageId ->
                         youTube.pageId = pageId.ifEmpty { null }
+                        if (youTube.cookiePath != null) {
+                            val netscapeCookie = localDataSource.getUsedGoogleAccount()?.netscapeCookie
+                            if (netscapeCookie.isNullOrBlank() || !writeTextToFile(netscapeCookie, cookiePath)) {
+                                youTube.cookiePath = null
+                            }
+                        }
                         Logger.d("YouTube", "New pageId")
                     }
                 }

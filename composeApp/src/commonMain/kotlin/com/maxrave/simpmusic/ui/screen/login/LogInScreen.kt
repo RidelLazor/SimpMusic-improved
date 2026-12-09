@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +29,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -40,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.NavController
+import com.eygraber.uri.Uri
 import com.maxrave.common.Config
 import com.maxrave.domain.repository.BrowserLoginFailure
 import com.maxrave.domain.repository.BrowserLoginTarget
@@ -98,6 +101,8 @@ import simpmusic.composeapp.generated.resources.loading
 import simpmusic.composeapp.generated.resources.log_in
 import simpmusic.composeapp.generated.resources.login_failed
 import simpmusic.composeapp.generated.resources.login_success
+import simpmusic.composeapp.generated.resources.finish_youtube_sign_in
+import simpmusic.composeapp.generated.resources.windows_youtube_sign_in_hint
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,10 +121,41 @@ fun LoginScreen(
     }
 
     val state = rememberWebViewState()
+    var completingSignIn by remember { mutableStateOf(false) }
+    var autoAttempted by remember { mutableStateOf(false) }
+    val completeYouTubeSignIn: (Boolean) -> Unit = { automatic ->
+        if (!completingSignIn) {
+            val cookie = createWebViewCookieManager().getCookie(Config.YOUTUBE_MUSIC_MAIN_URL)
+            val names = cookie.split(';').mapNotNull { entry ->
+                val at = entry.indexOf('=')
+                if (at > 0 && entry.substring(at + 1).isNotBlank()) entry.substring(0, at).trim() else null
+            }.toSet()
+            if ("SAPISID" in names || "__Secure-3PAPISID" in names || "__Secure-1PAPISID" in names) {
+                if (automatic) autoAttempted = true
+                completingSignIn = true
+                coroutineScope.launch {
+                    try {
+                        val success = settingsViewModel.addAccount(cookie)
+                        if (success) {
+                            viewModel.makeToast(getString(Res.string.login_success))
+                            navController.navigateUp()
+                        } else {
+                            viewModel.makeToast(getString(Res.string.login_failed))
+                        }
+                    } finally {
+                        completingSignIn = false
+                    }
+                }
+            } else if (!automatic) {
+                coroutineScope.launch { viewModel.makeToast(getString(Res.string.login_failed)) }
+            }
+        }
+    }
     // Resolve the Desktop-only dependency only on Desktop. Android keeps its existing WebView.
     val browserViewModel = if (getPlatform() == Platform.Desktop) koinViewModel<BrowserLoginViewModel>() else null
     val browserState = browserViewModel?.state?.collectAsStateWithLifecycle()?.value
     val isMacOS = browserViewModel != null && getPlatform().osName().lowercase().let { "mac" in it || "darwin" in it }
+    val isWindows = browserViewModel != null && getPlatform().osName().lowercase().let { "win" in it && "darwin" !in it }
 
     if (browserViewModel != null && isMacOS) {
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -195,15 +231,12 @@ fun LoginScreen(
             )
             val desktopState = browserState
             if (browserViewModel != null && desktopState != null) {
-                if (!desktopState.loading && desktopState.profiles.isEmpty() && desktopState.error == null) {
-                    // No browser found: retain the exact existing guide text and blog button.
-                    PlatformWebView(state, Config.LOG_IN_URL, aboveContent = {}, clearCookies = false, onPageFinished = {})
-                } else {
-                    BrowserLoginPanel(
+                BrowserLoginPanel(
                         state = desktopState,
                         target = BrowserLoginTarget.YOUTUBE,
                         bottomPadding = innerPadding.calculateBottomPadding(),
                         isMacOS = isMacOS,
+                        isWindows = isWindows,
                         onRefresh = browserViewModel::refresh,
                         onOpenFileAccess = {
                             browserViewModel.onFileAccessRequested()
@@ -215,39 +248,25 @@ fun LoginScreen(
                             }
                         },
                     )
-                }
             } else {
-                // WebView for YouTube Music login, unchanged on Android.
+                // Android captures the authenticated session once YouTube Music has loaded.
                 PlatformWebView(
                     state,
                     Config.LOG_IN_URL,
                     aboveContent = {
                         manualLogin()
+                        Button(
+                            onClick = { completeYouTubeSignIn(false) },
+                            enabled = !completingSignIn,
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+                        ) { Text(stringResource(Res.string.finish_youtube_sign_in)) }
                     },
-                    clearCookies = true,
+                    clearCookies = false,
                 ) { url ->
-                    Logger.d("LogInScreen", "Current URL: $url")
-                    if (url == Config.YOUTUBE_MUSIC_MAIN_URL) {
-                        coroutineScope.launch {
-                            val success =
-                                createWebViewCookieManager()
-                                    .getCookie(url)
-                                    .takeIf {
-                                        it.isNotEmpty()
-                                    }?.let {
-                                        settingsViewModel.addAccount(it)
-                                    } ?: false
-
-                            createWebViewCookieManager().removeAllCookies()
-
-                            if (success) {
-                                viewModel.makeToast(getString(Res.string.login_success))
-                                navController.navigateUp()
-                            } else {
-                                viewModel.makeToast(getString(Res.string.login_failed))
-                            }
-                        }
-                    }
+                    val uri = runCatching { Uri.parse(url) }.getOrNull()
+                    if (!autoAttempted && uri?.scheme.equals("https", ignoreCase = true) &&
+                        uri?.host.equals("music.youtube.com", ignoreCase = true)
+                    ) completeYouTubeSignIn(true)
                 }
             }
         }
@@ -305,6 +324,7 @@ internal fun BrowserLoginPanel(
     target: BrowserLoginTarget,
     bottomPadding: androidx.compose.ui.unit.Dp,
     isMacOS: Boolean,
+    isWindows: Boolean = false,
     onRefresh: () -> Unit,
     onOpenFileAccess: () -> Unit,
     onSelect: (BrowserProfile) -> Unit,
@@ -324,6 +344,16 @@ internal fun BrowserLoginPanel(
                     style = typo().bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (isWindows && target == BrowserLoginTarget.YOUTUBE) {
+                item(key = "windows_youtube_hint") {
+                    Text(
+                        stringResource(Res.string.windows_youtube_sign_in_hint),
+                        modifier = Modifier.padding(top = 12.dp),
+                        style = typo().bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
             if (busy) {
                 item(key = "progress") {

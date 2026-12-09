@@ -10,6 +10,14 @@ GitHub Actions builds Android FOSS debug APKs (one per architecture) and unsigne
 
 Desktop archives contain a `.tar.xz` package; extract the GitHub artifact ZIP first. macOS packages are unsigned and may require an explicit security approval. Debug builds from different GitHub runners may have different signing keys and therefore cannot necessarily update one another without uninstalling; uninstalling can delete app data.
 
+### Desktop sign-in client secret
+
+Desktop builds exchange the PoleMusic account authorization code with Google, which requires the
+installed-app OAuth client secret at build time. Put `POLEMUSIC_GOOGLE_DESKTOP_SECRET=...` in
+`local.properties` (ignored by Git) or export it before running Gradle. Without it the desktop build
+still compiles and runs, but PoleMusic account sign-in cannot complete. Android uses only the public
+web client ID and needs no secret.
+
 ## Lyrics
 
 PoleMusic supports overlapping timed lyrics and preserves word boundaries when BetterLyrics provides syllable-level timing. For legacy SimpMusic Lyrics copies, it checks BetterLyrics and repairs spacing only when the timed fragments match. If the reference is unavailable or does not match, the original lyrics are retained.
@@ -20,8 +28,8 @@ Based on SimpMusic by [maxrave-dev](https://github.com/maxrave-dev) and contribu
 
 The project and included core retain their respective GPL-3.0 licenses: see [LICENSE](LICENSE) and [core/LICENSE](core/LICENSE).
 
-### Guest-only mode
+### Optional sign-in and guest mode
 
-PoleMusic does not offer YouTube, Spotify, Discord, or Last.fm sign-in. Existing account credentials are retained in local storage but ignored; they are not erased or revoked. Device-to-device library sync is disabled; local libraries and backups remain available. YouTube comments are read-only. Upstream SimpMusic promotional prompts and update checks are disabled. SimpMusic Lyrics remains identified by its actual service name.
+PoleMusic retains SimpMusic’s YouTube, Spotify, Discord and Last.fm sign-in flows where supported by the build and platform. Sign-in is optional and guest use remains available. Existing saved credentials may become active again after upgrading. Selecting Guest turns off the YouTube session; Spotify, Discord and Last.fm each have their own sign-out. Last.fm requires a configured full build, and Discord behavior depends on build and platform; these integrations require real-device verification. Device-to-device library sync remains disabled; local libraries and backups remain available. Upstream promotional prompts and update checks remain disabled. SimpMusic Lyrics remains identified by its actual service name.
 
 Spicy Lyrics is not yet included: its official API requires authorized credentials and attribution and caching protections.

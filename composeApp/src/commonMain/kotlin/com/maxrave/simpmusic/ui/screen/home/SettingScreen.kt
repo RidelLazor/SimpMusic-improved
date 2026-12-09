@@ -160,12 +160,17 @@ import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.SpotifyLoginDestination
 import com.maxrave.simpmusic.ui.theme.md_theme_dark_primary
 import com.maxrave.simpmusic.ui.theme.parseThemeColorHex
+import com.maxrave.simpmusic.ui.theme.PoleAppearance
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.utils.VersionManager
 import com.maxrave.simpmusic.viewModel.ImportViewModel
 import com.maxrave.simpmusic.viewModel.SettingAlertState
 import com.maxrave.simpmusic.viewModel.SettingBasicAlertState
 import com.maxrave.simpmusic.viewModel.SettingsViewModel
+import com.maxrave.simpmusic.google.rememberPoleAccountSettings
+import simpmusic.composeapp.generated.resources.pole_account_title
+import simpmusic.composeapp.generated.resources.pole_account_description
+import simpmusic.composeapp.generated.resources.pole_account_unavailable
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.mikepenz.aboutlibraries.entity.Library
 import com.mikepenz.aboutlibraries.ui.compose.ChipColors
@@ -191,6 +196,8 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.combine_local_and_youtube_liked_songs
+import simpmusic.composeapp.generated.resources.combine_local_and_youtube_liked_songs_description
 import simpmusic.composeapp.generated.resources.app_icon_close_warning
 import simpmusic.composeapp.generated.resources.app_icon_liquid_glass
 import simpmusic.composeapp.generated.resources.app_icon_minimalism_dark
@@ -469,6 +476,12 @@ import simpmusic.composeapp.generated.resources.storage
 import simpmusic.composeapp.generated.resources.such_as_music_video_lyrics_video_podcasts_and_more
 import simpmusic.composeapp.generated.resources.sync_follow_to_youtube
 import simpmusic.composeapp.generated.resources.sync_follow_to_youtube_description
+import simpmusic.composeapp.generated.resources.pole_appearance
+import simpmusic.composeapp.generated.resources.pole_appearance_polished
+import simpmusic.composeapp.generated.resources.pole_appearance_minimal
+import simpmusic.composeapp.generated.resources.pole_appearance_bold
+import simpmusic.composeapp.generated.resources.pole_appearance_glass
+import simpmusic.composeapp.generated.resources.pole_appearance_expressive
 import simpmusic.composeapp.generated.resources.theme
 import simpmusic.composeapp.generated.resources.theme_color
 import simpmusic.composeapp.generated.resources.theme_color_custom
@@ -520,6 +533,7 @@ fun SettingScreen(
     val localDensity = LocalDensity.current
     val uriHandler = LocalUriHandler.current
     val coroutineScope = rememberCoroutineScope()
+    val poleAccountEntry = rememberPoleAccountSettings()
 
     var width by rememberSaveable { mutableIntStateOf(0) }
 
@@ -640,6 +654,7 @@ fun SettingScreen(
     val scrollLongText by viewModel.titleMarquee.collectAsStateWithLifecycle()
     val animatedLyricsBackground by viewModel.animatedLyricsBackground.collectAsStateWithLifecycle()
     val lyricsBackgroundPulse by viewModel.lyricsBackgroundPulse.collectAsStateWithLifecycle()
+    val appearance by sharedViewModel.getPoleAppearance().collectAsStateWithLifecycle(PoleAppearance.POLISHED)
     val themeMode by sharedViewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_DARK)
     val themeColorSource by sharedViewModel.getThemeColorSource().collectAsStateWithLifecycle(DataStoreManager.THEME_COLOR_DEFAULT)
     val customThemeColorHex by sharedViewModel.getCustomThemeColor().collectAsStateWithLifecycle(DataStoreManager.DEFAULT_THEME_COLOR_HEX)
@@ -692,6 +707,7 @@ fun SettingScreen(
         }
     }
     var showAiModelPicker by rememberSaveable { mutableStateOf(false) }
+    var showYouTubeAccountDialog by rememberSaveable { mutableStateOf(false) }
     var showThirdPartyLibraries by rememberSaveable {
         mutableStateOf(false)
     }
@@ -708,7 +724,7 @@ fun SettingScreen(
     val searchText = remember(searchQuery) { searchKey(searchQuery.trim()) }
     val settingsFocusManager = LocalFocusManager.current
     val shortcutScrollOffset = with(LocalDensity.current) { -72.dp.roundToPx() }
-    val sectionKeys = remember { settingSectionKeys(getPlatform() == Platform.Android) }
+    val sectionKeys = remember(viewModel.lastfmAvailable) { settingSectionKeys(getPlatform() == Platform.Android, viewModel.lastfmAvailable) }
     // The in-list toolbar scrolls away before the pinned copy appears.
     var settingsToolbarHeightPx by remember { mutableIntStateOf(0) }
     val showPinnedBar by remember {
@@ -807,6 +823,30 @@ fun SettingScreen(
                         }
                     }
                     SettingGroup(title = stringResource(Res.string.user_interface)) {
+                        val appearanceLabels = listOf(
+                            PoleAppearance.POLISHED to stringResource(Res.string.pole_appearance_polished),
+                            PoleAppearance.MINIMAL to stringResource(Res.string.pole_appearance_minimal),
+                            PoleAppearance.BOLD to stringResource(Res.string.pole_appearance_bold),
+                            PoleAppearance.GLASS to stringResource(Res.string.pole_appearance_glass),
+                            PoleAppearance.EXPRESSIVE to stringResource(Res.string.pole_appearance_expressive),
+                        )
+                        SettingItem(
+                            title = stringResource(Res.string.pole_appearance),
+                            subtitle = appearanceLabels.firstOrNull { it.first == appearance }?.second.orEmpty(),
+                            onClick = {
+                                viewModel.setAlertData(SettingAlertState(
+                                    title = runBlocking { getString(Res.string.pole_appearance) },
+                                    selectOne = SettingAlertState.SelectData(
+                                        listSelect = appearanceLabels.map { (it.first == appearance) to it.second },
+                                    ),
+                                    confirm = runBlocking { getString(Res.string.change) } to { state ->
+                                        val selected = state.selectOne?.getSelected()
+                                        appearanceLabels.firstOrNull { it.second == selected }?.first?.let(sharedViewModel::setPoleAppearance)
+                                    },
+                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                ))
+                            },
+                        )
                         val themeModeLabels =
                             listOf(
                                 DataStoreManager.THEME_MODE_SYSTEM to stringResource(Res.string.theme_mode_system),
@@ -1104,7 +1144,10 @@ fun SettingScreen(
                             title = stringResource(Res.string.enable_liquid_glass_effect),
                             subtitle = stringResource(Res.string.enable_liquid_glass_effect_description),
                             smallSubtitle = true,
-                            switch = (enableLiquidGlass to { viewModel.setEnableLiquidGlass(it) }),
+                            switch = ((enableLiquidGlass || appearance == PoleAppearance.GLASS) to { enabled ->
+                                if (!enabled && appearance == PoleAppearance.GLASS) sharedViewModel.setPoleAppearance(PoleAppearance.POLISHED)
+                                viewModel.setEnableLiquidGlass(enabled)
+                            }),
                         )
                         SettingItem(
                             title = stringResource(Res.string.scroll_long_text),
@@ -1117,6 +1160,20 @@ fun SettingScreen(
             }
             item(key = "content") {
                 SettingGroup(title = stringResource(Res.string.content)) {
+                    SettingItem(
+                        title = stringResource(Res.string.pole_account_title),
+                        subtitle = stringResource(if (poleAccountEntry.enabled) Res.string.pole_account_description else Res.string.pole_account_unavailable),
+                        isEnable = poleAccountEntry.enabled,
+                        onClick = poleAccountEntry.open,
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.youtube_account),
+                        subtitle = stringResource(Res.string.manage_your_youtube_accounts),
+                        onClick = {
+                            viewModel.getAllGoogleAccount()
+                            showYouTubeAccountDialog = true
+                        },
+                    )
                     SettingItem(
                         title = stringResource(Res.string.language),
                         subtitle = SUPPORTED_LANGUAGE.getLanguageFromCode(language ?: "en-US"),
@@ -2188,13 +2245,123 @@ fun SettingScreen(
                     )
                 }
             }
-            item(key = "animated_artwork") {
-                SettingGroup(title = stringResource(Res.string.enable_animated_artwork)) {
+            item(key = "spotify") {
+                SettingGroup(title = stringResource(Res.string.spotify)) {
+                    SettingItem(
+                        // The title follows the state: a row that still reads "Log in" while logged in
+                        // gives no clue that tapping it signs you out.
+                        title =
+                            if (spotifyLoggedIn) {
+                                stringResource(Res.string.log_out_from_spotify)
+                            } else {
+                                stringResource(Res.string.log_in_to_spotify)
+                            },
+                        subtitle =
+                            if (spotifyLoggedIn) {
+                                stringResource(Res.string.logged_in)
+                            } else {
+                                stringResource(Res.string.intro_login_to_spotify)
+                            },
+                        onClick = {
+                            if (spotifyLoggedIn) {
+                                viewModel.confirmLogOut(
+                                    confirmLabel = runBlocking { getString(Res.string.log_out_from_spotify) },
+                                ) { viewModel.setSpotifyLogIn(false) }
+                            } else {
+                                navController.navigate(SpotifyLoginDestination)
+                            }
+                        },
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.enable_spotify_lyrics),
+                        subtitle = stringResource(Res.string.spotify_lyrícs_info),
+                        switch = (spotifyLyrics to { viewModel.setSpotifyLyrics(it) }),
+                        isEnable = spotifyLoggedIn,
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.enable_canvas),
+                        subtitle = stringResource(Res.string.canvas_info),
+                        switch = (spotifyCanvas to { viewModel.setSpotifyCanvas(it) }),
+                        isEnable = spotifyLoggedIn,
+                    )
+                    // Sits with the canvas because it replaces it, but carries no isEnable: the two
+                    // rows above need a Spotify session and this one needs no account at all, so
+                    // gating it on spotifyLoggedIn would lock it away from the users it works for.
                     SettingItem(
                         title = stringResource(Res.string.enable_animated_artwork),
                         subtitle = stringResource(Res.string.animated_artwork_info),
                         switch = (amAnimatedArtwork to { viewModel.setAMAnimatedArtwork(it) }),
                     )
+                }
+            }
+            item(key = "discord") {
+                SettingGroup(title = stringResource(Res.string.discord_integration)) {
+                    SettingItem(
+                        title =
+                            if (discordLoggedIn) {
+                                stringResource(Res.string.log_out_from_discord)
+                            } else {
+                                stringResource(Res.string.log_in_to_discord)
+                            },
+                        subtitle =
+                            if (discordLoggedIn) {
+                                stringResource(Res.string.logged_in)
+                            } else {
+                                stringResource(Res.string.intro_login_to_discord)
+                            },
+                        onClick = {
+                            if (discordLoggedIn) {
+                                viewModel.confirmLogOut(
+                                    confirmLabel = runBlocking { getString(Res.string.log_out_from_discord) },
+                                ) { viewModel.logOutDiscord() }
+                            } else {
+                                navController.navigate(DiscordLoginDestination)
+                            }
+                        },
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.enable_rich_presence),
+                        subtitle = stringResource(Res.string.rich_presence_info),
+                        switch = (richPresenceEnabled to { viewModel.setDiscordRichPresenceEnabled(it) }),
+                        isEnable = discordLoggedIn,
+                    )
+                }
+            }
+            // Hidden entirely when the build carries no Last.fm credentials — a FOSS build, or a full
+            // build whose local.properties has no key.
+            if (viewModel.lastfmAvailable) {
+                item(key = "lastfm") {
+                    SettingGroup(title = stringResource(Res.string.lastfm_integration)) {
+                        SettingItem(
+                            title =
+                                if (lastfmLoggedIn) {
+                                    stringResource(Res.string.log_out_from_lastfm)
+                                } else {
+                                    stringResource(Res.string.log_in_to_lastfm)
+                                },
+                            subtitle =
+                                if (lastfmLoggedIn) {
+                                    stringResource(Res.string.logged_in_as, lastfmUsername)
+                                } else {
+                                    stringResource(Res.string.intro_login_to_lastfm)
+                                },
+                            onClick = {
+                                if (lastfmLoggedIn) {
+                                    viewModel.confirmLogOut(
+                                        confirmLabel = runBlocking { getString(Res.string.log_out_from_lastfm) },
+                                    ) { viewModel.logOutLastfm() }
+                                } else {
+                                    navController.navigate(LastfmLoginDestination)
+                                }
+                            },
+                        )
+                        SettingItem(
+                            title = stringResource(Res.string.enable_scrobbling),
+                            subtitle = stringResource(Res.string.scrobbling_info),
+                            switch = (lastfmScrobbleEnabled to { viewModel.setLastfmScrobbleEnabled(it) }),
+                            isEnable = lastfmLoggedIn,
+                        )
+                    }
                 }
             }
             item(key = "sponsor_block") {
@@ -2965,6 +3132,161 @@ fun SettingScreen(
                 }
             },
         )
+    }
+    if (showYouTubeAccountDialog) {
+        BasicAlertDialog(
+            onDismissRequest = { showYouTubeAccountDialog = false },
+            modifier = Modifier.wrapContentSize(),
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = AlertDialogDefaults.TonalElevation,
+                shadowElevation = 1.dp,
+            ) {
+                val googleAccounts by viewModel.googleAccounts.collectAsStateWithLifecycle(
+                    minActiveState = Lifecycle.State.RESUMED,
+                )
+                LazyColumn(modifier = Modifier.padding(8.dp)) {
+                    item {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp),
+                        ) {
+                            IconButton(
+                                onClick = { showYouTubeAccountDialog = false },
+                                colors =
+                                    IconButtonDefaults.iconButtonColors().copy(
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                    ),
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.CenterStart)
+                                        .fillMaxHeight(),
+                            ) {
+                                Icon(SimpIcons.Close, null, tint = MaterialTheme.colorScheme.onSurface)
+                            }
+                            Text(
+                                stringResource(Res.string.youtube_account),
+                                style = typo().titleMedium,
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.Center)
+                                        .wrapContentHeight(align = Alignment.CenterVertically)
+                                        .wrapContentWidth(),
+                            )
+                        }
+                    }
+                    if (googleAccounts is LocalResource.Success) {
+                        val data = googleAccounts.data
+                        if (data.isNullOrEmpty()) {
+                            item {
+                                Text(
+                                    stringResource(Res.string.no_account),
+                                    style = typo().bodyMedium,
+                                    textAlign = TextAlign.Center,
+                                    modifier =
+                                        Modifier
+                                            .padding(12.dp)
+                                            .fillMaxWidth(),
+                                )
+                            }
+                        } else {
+                            items(data) {
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .padding(vertical = 8.dp)
+                                            .clickable {
+                                                viewModel.setUsedAccount(it)
+                                            },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Spacer(Modifier.width(24.dp))
+                                    AsyncImage(
+                                        model =
+                                            ImageRequest
+                                                .Builder(LocalPlatformContext.current)
+                                                .data(it.thumbnailUrl)
+                                                .crossfade(550)
+                                                .build(),
+                                        placeholder = rememberVectorPainter(SimpIcons.PeopleAlt),
+                                        error = rememberVectorPainter(SimpIcons.PeopleAlt),
+                                        contentDescription = it.name,
+                                        modifier =
+                                            Modifier
+                                                .size(48.dp)
+                                                .clip(CircleShape),
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(it.name, style = typo().labelMedium, color = MaterialTheme.colorScheme.onBackground)
+                                        Text(it.email, style = typo().bodySmall)
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    AnimatedVisibility(it.isUsed) {
+                                        Text(
+                                            stringResource(Res.string.signed_in),
+                                            style = typo().bodySmall,
+                                            maxLines = 2,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.widthIn(0.dp, 64.dp),
+                                        )
+                                    }
+                                    Spacer(Modifier.width(24.dp))
+                                }
+                            }
+                        }
+                    } else {
+                        item {
+                            CenterLoadingBox(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(80.dp),
+                            )
+                        }
+                    }
+                    item {
+                        Column {
+                            ActionButton(
+                                icon = SimpIcons.PeopleAlt,
+                                text = Res.string.guest,
+                            ) {
+                                viewModel.setUsedAccount(null)
+                                showYouTubeAccountDialog = false
+                            }
+                            ActionButton(
+                                icon = SimpIcons.Close,
+                                text = Res.string.log_out,
+                            ) {
+                                viewModel.setBasicAlertData(
+                                    SettingBasicAlertState(
+                                        title = runBlocking { getString(Res.string.warning) },
+                                        message = runBlocking { getString(Res.string.log_out_warning) },
+                                        confirm =
+                                            runBlocking { getString(Res.string.log_out) } to {
+                                                viewModel.logOutAllYouTube()
+                                                showYouTubeAccountDialog = false
+                                            },
+                                        dismiss = runBlocking { getString(Res.string.cancel) },
+                                    ),
+                                )
+                            }
+                            ActionButton(
+                                icon = SimpIcons.PlaylistAdd,
+                                text = Res.string.add_an_account,
+                            ) {
+                                showYouTubeAccountDialog = false
+                                navController.navigate(LoginDestination)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
     if (showAiModelPicker) {
         val aiModels by viewModel.aiModels.collectAsStateWithLifecycle()

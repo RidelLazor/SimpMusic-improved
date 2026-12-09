@@ -51,24 +51,28 @@ class SongSelectionViewModel(
      * in the order the user saw them.
      */
     fun playNext(videoIds: List<String>) {
+        if (!ensureRoomControlAllowed()) return
         viewModelScope.launch {
             val songs = songsOf(videoIds)
             if (songs.isEmpty()) {
                 makeToast(getString(Res.string.error_occurred))
                 return@launch
             }
+            if (!ensureRoomControlAllowed()) return@launch
             songs.asReversed().forEach { mediaPlayerHandler.playNext(it.toTrack()) }
             makeToast(getString(Res.string.play_next))
         }
     }
 
     fun addToQueue(videoIds: List<String>) {
+        if (!ensureRoomControlAllowed()) return
         viewModelScope.launch {
             val songs = songsOf(videoIds)
             if (songs.isEmpty()) {
                 makeToast(getString(Res.string.error_occurred))
                 return@launch
             }
+            if (!ensureRoomControlAllowed()) return@launch
             mediaPlayerHandler.loadMoreCatalog(
                 ArrayList(songs.map { it.toTrack() }),
                 isAddToQueue = true,

@@ -115,11 +115,11 @@ fun Track.toGenericMediaItem(): GenericMediaItem {
     )
 }
 
-fun CookieItem.Content.toNetscapeFormat(includeSubdomains: Boolean = true): String {
+fun CookieItem.Content.toNetscapeFormat(includeSubdomains: Boolean = domain.startsWith(".")): String {
     with(this) {
         val stringList =
             listOf(
-                domain,
+                (if (isHttpOnly) "#HttpOnly_" else "") + domain,
                 includeSubdomains.toString().uppercase(),
                 path,
                 isSecure.toString().uppercase(),

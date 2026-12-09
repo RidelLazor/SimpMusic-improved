@@ -5,8 +5,8 @@
  * Metrolist Project (C) 2026 — Licensed under GPL-3.0 | See git history for contributors
  *
  * Source of truth: MetrolistGroup/metroproto → listentogether.proto. Every @ProtoNumber below is
- * that file's field number, and every constant is its string spelled exactly. NOTHING here may be
- * "improved": a renamed field or a reordered number is a client that silently cannot join.
+ * that file's field number, and every constant is its string spelled exactly. PoleMusic extensions
+ * use additional field numbers and require explicit capability negotiation. Never renumber fields.
  *
  * Why @Serializable rather than generated protobuf classes: protoc emits JVM-only Java, which would
  * strand Desktop and iOS. kotlinx-serialization-protobuf produces the same wire bytes from these
@@ -31,6 +31,9 @@ object MessageTypes {
     const val TRANSFER_HOST = "transfer_host"
     const val PING = "ping"
     const val CHAT = "chat"
+    const val POLE_CHAT = "pole_chat_v1"
+    const val POLE_BARRIER = "pole_barrier_v1"
+    const val POLE_READY = "pole_ready_v1"
     const val REQUEST_SYNC = "request_sync"
     const val RECONNECT = "reconnect"
     const val SUGGEST_TRACK = "suggest_track"
@@ -79,6 +82,7 @@ object PlaybackActions {
     const val SKIP_NEXT = "skip_next"
     const val SKIP_PREV = "skip_prev"
     const val CHANGE_TRACK = "change_track"
+    const val UPDATE_TRACK = "update_track"
     const val QUEUE_ADD = "queue_add"
     const val QUEUE_REMOVE = "queue_remove"
     const val QUEUE_CLEAR = "queue_clear"
@@ -150,6 +154,9 @@ data class RoomState(
     @ProtoNumber(8) val volume: Float = 0f,
     @ProtoNumber(9) val queue: List<TrackInfo> = emptyList(),
     @ProtoNumber(10) val revision: Long = 0L,
+    /** PoleMusic extension; absent or false means host-only control. */
+    @ProtoNumber(12) val poleSharedControl: Boolean = false,
+    @ProtoNumber(13) val poleWaitForAll: Boolean = false,
 )
 
 // ───────────────────────────── client → server ─────────────────────────────
@@ -157,6 +164,8 @@ data class RoomState(
 @Serializable
 data class CreateRoomPayload(
     @ProtoNumber(1) val username: String = "",
+    @ProtoNumber(2) val poleSharedControl: Boolean = false,
+    @ProtoNumber(3) val poleWaitForAll: Boolean = false,
 )
 
 @Serializable
@@ -200,6 +209,11 @@ data class PlaybackActionPayload(
     @ProtoNumber(9) val serverTime: Long = 0L,
     @ProtoNumber(10) val revision: Long = 0L,
     @ProtoNumber(11) val capturedAtServerTime: Long = 0L,
+    @ProtoNumber(12) val replaceQueue: Boolean = false,
+    @ProtoNumber(13) val originUserId: String = "",
+    @ProtoNumber(14) val hostSequence: Long = 0L,
+    /** Atomic change-track intent in strict rooms: 1 paused, 2 playing. */
+    @ProtoNumber(15) val poleTrackIntent: Int = 0,
 )
 
 @Serializable
@@ -252,6 +266,8 @@ data class RoomCreatedPayload(
     @ProtoNumber(1) val roomCode: String = "",
     @ProtoNumber(2) val userId: String = "",
     @ProtoNumber(3) val sessionToken: String = "",
+    @ProtoNumber(4) val poleSharedControl: Boolean = false,
+    @ProtoNumber(5) val poleWaitForAll: Boolean = false,
 )
 
 @Serializable
@@ -391,6 +407,7 @@ data class ClientCapabilities(
     @ProtoNumber(1) val supportsProtobuf: Boolean = false,
     @ProtoNumber(2) val supportsCompression: Boolean = false,
     @ProtoNumber(3) val clientVersion: String = "",
+    @ProtoNumber(4) val features: List<String> = emptyList(),
 )
 
 @Serializable
@@ -398,4 +415,33 @@ data class ServerCapabilities(
     @ProtoNumber(1) val supportsProtobuf: Boolean = false,
     @ProtoNumber(2) val supportsCompression: Boolean = false,
     @ProtoNumber(3) val serverVersion: String = "",
+    @ProtoNumber(4) val features: List<String> = emptyList(),
+    @ProtoNumber(5) val canHost: Boolean = false,
+)
+
+/** PoleMusic negotiated live-only chat; sender identity is supplied by the server. */
+@Serializable
+data class PoleChatPayload(
+    @ProtoNumber(1) val text: String = "",
+    @ProtoNumber(2) val userId: String = "",
+    @ProtoNumber(3) val username: String = "",
+    @ProtoNumber(4) val serverTime: Long = 0L,
+)
+
+@Serializable
+data class PoleBarrierPayload(
+    @ProtoNumber(1) val trackId: String = "",
+    @ProtoNumber(2) val generation: Long = 0L,
+    @ProtoNumber(3) val waitingFor: List<String> = emptyList(),
+    @ProtoNumber(4) val active: Boolean = false,
+    @ProtoNumber(5) val playing: Boolean = false,
+    @ProtoNumber(6) val position: Long = 0L,
+    @ProtoNumber(7) val startAt: Long = 0L,
+    @ProtoNumber(8) val revision: Long = 0L,
+)
+
+@Serializable
+data class PoleReadyPayload(
+    @ProtoNumber(1) val trackId: String = "",
+    @ProtoNumber(2) val generation: Long = 0L,
 )

@@ -34,10 +34,12 @@ import com.maxrave.domain.mediaservice.automix.TrackStructure
 import com.maxrave.domain.mediaservice.automix.TransitionPlan
 import com.maxrave.domain.mediaservice.automix.TransitionPlanner
 import com.maxrave.domain.data.player.PlayerConstants
+import com.maxrave.domain.mediaservice.player.hasRoomBufferedAudio
 import com.maxrave.domain.data.player.PlayerError
 import com.maxrave.domain.extension.isVideo
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.player.MediaPlayerInterface
+import com.maxrave.domain.mediaservice.player.canRemoveRoomPlayerItem
 import com.maxrave.domain.mediaservice.player.MediaPlayerListener
 import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.logger.Logger
@@ -177,6 +179,9 @@ internal class CrossfadeExoPlayerAdapter(
     @Volatile
     private var internalSleepFadeFactor = 1.0f
 
+    @Volatile
+    private var internalRoomMuted = false
+
     /**
      * The equalizer curve in force. Read the same way as [internalSleepFadeFactor]: every player's
      * [EqualizerAudioProcessor] samples it on every buffer, so one write covers both players of a
@@ -215,6 +220,10 @@ internal class CrossfadeExoPlayerAdapter(
     // Position tracking - updated periodically, not on every query
     @Volatile
     private var cachedPosition = 0L
+
+    // Do not acknowledge a room seek while it is still queued on the player thread.
+    private val roomSeekSerial = java.util.concurrent.atomic.AtomicLong(0L)
+    @Volatile private var roomSeekApplied = 0L
 
     @Volatile
     private var cachedDuration = 0L
@@ -443,6 +452,9 @@ internal class CrossfadeExoPlayerAdapter(
     override var crossfadeSuppressed: Boolean = false
 
     @Volatile
+    override var roomGuestAutoAdvanceSuppressed: Boolean = false
+
+    @Volatile
     private var crossfadeDurationMs = 5000
 
     @Volatile
@@ -668,7 +680,7 @@ internal class CrossfadeExoPlayerAdapter(
      */
     private fun createExoPlayerInstance(mediaId: String? = null): PlayerWithFilter {
         val crossfadeFilter = CrossfadeFilterAudioProcessor()
-        val sleepFade = SleepFadeAudioProcessor { internalSleepFadeFactor }
+        val sleepFade = SleepFadeAudioProcessor { if (internalRoomMuted) 0f else internalSleepFadeFactor }
         val equalizer = EqualizerAudioProcessor { internalEqualizerCurve }
         val echo = EchoAudioProcessor { internalAudioEffects }
         val reverb = ConvolutionReverbAudioProcessor { internalAudioEffects }
@@ -893,6 +905,7 @@ internal class CrossfadeExoPlayerAdapter(
             return
         }
         // Reflected immediately so the progress bar does not snap back while the seek is queued.
+        val roomSeek = roomSeekSerial.incrementAndGet()
         cachedPosition = positionMs
         coroutineScope.launch {
             // Seeking mid-crossfade: commit the incoming track (A+1) as current first, the same way
@@ -907,6 +920,7 @@ internal class CrossfadeExoPlayerAdapter(
             currentPlayer?.let { player ->
                 try {
                     player.seekTo(positionMs)
+                    if (roomSeekSerial.get() == roomSeek) roomSeekApplied = roomSeek
                 } catch (e: Exception) {
                     Logger.e(TAG, "Seek exception: ${e.message}", e)
                 }
@@ -1179,6 +1193,28 @@ internal class CrossfadeExoPlayerAdapter(
         }
     }
 
+    override fun removeRoomGuestMediaItem(index: Int, expectedMediaId: String, onResult: (Boolean) -> Unit) {
+        coroutineScope.launch {
+            // Re-check on the player's queued mutation path; callers' earlier UI indices may
+            // already be stale. Full safety also requires all playlist writers to use this queue.
+            if (isCrossfading || isCastActive || !canRemoveRoomPlayerItem(
+                    playlist.map { it.mediaId }, localCurrentMediaItemIndex, index, expectedMediaId,
+                )) {
+                onResult(false)
+                return@launch
+            }
+            val track = playlist.removeAt(index)
+            if (internalShuffleModeEnabled) removeFromShuffleOrder(index)
+            pinnedNextItems.remove(track)
+            if (index < localCurrentMediaItemIndex) localCurrentMediaItemIndex--
+            onResult(true) // update the handler's queue before notifying timeline listeners
+            precachedPlayers.remove(track.mediaId)?.let { cached -> cleanupPlayerInternal(cached.player) }
+            clearPrecacheExceptCurrentInternal()
+            triggerPrecachingInternal()
+            notifyTimelineChanged("TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED")
+        }
+    }
+
     /**
      * Drops `[fromIndex, toIndex)` of already-played tracks in one pass: one precache pass, one
      * timeline notification, instead of repeating both per removed track (the cost shape of #2504).
@@ -1412,6 +1448,19 @@ internal class CrossfadeExoPlayerAdapter(
             }
         }
 
+    override fun isRoomPlaybackPrepared(trackId: String): Boolean {
+        val player = currentPlayer ?: return false
+        if (isCastActive || isCrossfading || roomSeekApplied != roomSeekSerial.get()) return false
+        if (currentMediaItem?.mediaId != trackId || player.currentMediaItem?.mediaId != trackId) return false
+        if (player.playbackState != Player.STATE_READY || player.playWhenReady || player.isPlaying || internalPlayWhenReady) return false
+        return hasRoomBufferedAudio(player.currentPosition, player.duration, player.bufferedPosition)
+    }
+
+    override fun isRoomPlaybackReady(trackId: String, positionMs: Long): Boolean {
+        val player = currentPlayer ?: return false
+        return isRoomPlaybackPrepared(trackId) && abs(player.currentPosition - positionMs) <= 250L
+    }
+
     // ========== Navigation ==========
 
     // Repeat One only loops a track that ends on its own (handleTrackEndInternal);
@@ -1581,6 +1630,10 @@ internal class CrossfadeExoPlayerAdapter(
         set(value) {
             internalAlbumTrackIds = value
         }
+
+    override var roomMuted: Boolean
+        get() = internalRoomMuted
+        set(value) { internalRoomMuted = value }
 
     override var sleepFadeFactor: Float
         get() = internalSleepFadeFactor
@@ -1900,8 +1953,9 @@ internal class CrossfadeExoPlayerAdapter(
                     }
 
                     // Auto-play if requested; during a call (focus refused) the track loads paused
-                    val blockedByCall = shouldPlay && !requestAudioFocusInternal() && isInCall()
-                    if (shouldPlay && !blockedByCall) {
+                    val playNow = shouldPlay && internalPlayWhenReady
+                    val blockedByCall = playNow && !requestAudioFocusInternal() && isInCall()
+                    if (playNow && !blockedByCall) {
                         player.play()
                         transitionToState(InternalState.PLAYING)
                         retryAudioFocusWhilePlaying()
@@ -1959,7 +2013,7 @@ internal class CrossfadeExoPlayerAdapter(
                         Player.STATE_ENDED -> {
                             Logger.d(TAG, "End of stream reached")
                             // Repeat One replays this track, so its end is not the end of playback.
-                            if (hasNextMediaItem() || internalRepeatMode == PlayerConstants.REPEAT_MODE_ONE) {
+                            if (!roomGuestAutoAdvanceSuppressed && (hasNextMediaItem() || internalRepeatMode == PlayerConstants.REPEAT_MODE_ONE)) {
                                 forwardingPlayer.suppressPlaybackEnded = true
                                 transitionToState(InternalState.PREPARING)
                             } else {
@@ -2298,6 +2352,9 @@ internal class CrossfadeExoPlayerAdapter(
     private fun handleTrackEndInternal() {
         // While casting, track transitions are driven by the receiver queue.
         if (isCastActive) return
+        // A strict-room guest must not independently start the next song or repeat this one.
+        // Keep the play intent intact: an ENDED event is not a user pause.
+        if (roomGuestAutoAdvanceSuppressed) return
         // Check if crossfade should be used
         val shouldCrossfade =
             crossfadeEnabled &&
