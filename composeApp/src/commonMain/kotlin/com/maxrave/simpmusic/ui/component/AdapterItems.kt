@@ -121,6 +121,9 @@ import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PodcastDestination
 import com.maxrave.simpmusic.ui.icon.PlayArrow
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.theme.poleSurface
+import com.maxrave.simpmusic.ui.theme.LocalPoleAppearance
+import com.maxrave.simpmusic.ui.theme.PoleAppearance
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalForceDarkText
 import com.maxrave.simpmusic.ui.theme.typo
@@ -626,7 +629,7 @@ fun HomeItemContentPlaylist(
             .then(hoverModifier)
             .wrapContentSize()
             .focusable(true)
-            .clip(RoundedCornerShape(8.dp))
+            .poleSurface(RoundedCornerShape(if (LocalPoleAppearance.current == PoleAppearance.EXPRESSIVE) 24.dp else 18.dp), Color.Transparent)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
@@ -1014,7 +1017,7 @@ fun HomeItemSong(
                 .then(hoverModifier)
                 .fillMaxSize()
                 .focusable(true)
-                .clip(RoundedCornerShape(8.dp))
+                .poleSurface(RoundedCornerShape(if (LocalPoleAppearance.current == PoleAppearance.EXPRESSIVE) 24.dp else 18.dp), Color.Transparent)
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick,
@@ -1125,7 +1128,7 @@ fun HomeItemVideo(
             .then(hoverModifier)
             .fillMaxSize()
             .focusable(true)
-            .clip(RoundedCornerShape(8.dp))
+            .poleSurface(RoundedCornerShape(if (LocalPoleAppearance.current == PoleAppearance.EXPRESSIVE) 24.dp else 18.dp), Color.Transparent)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
@@ -1244,7 +1247,7 @@ fun HomeItemArtist(
         Modifier
             .fillMaxSize()
             .focusable(true)
-            .clip(RoundedCornerShape(8.dp))
+            .poleSurface(RoundedCornerShape(if (LocalPoleAppearance.current == PoleAppearance.EXPRESSIVE) 24.dp else 18.dp), Color.Transparent)
             .clickable {
                 onClick()
             },

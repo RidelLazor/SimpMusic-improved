@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.component
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -17,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.theme.LocalPoleAppearance
+import com.maxrave.simpmusic.ui.theme.PoleAppearance
 import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
@@ -35,7 +38,7 @@ fun SearchTextField(
     TextField(
         value = query,
         onValueChange = onQueryChange,
-        modifier = modifier.semantics { contentDescription = placeholder },
+        modifier = modifier.then(if (LocalPoleAppearance.current == PoleAppearance.GLASS) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape) else Modifier).semantics { contentDescription = placeholder },
         singleLine = true,
         shape = shape,
         textStyle = typo().labelMedium.copy(color = MaterialTheme.colorScheme.onSurface),

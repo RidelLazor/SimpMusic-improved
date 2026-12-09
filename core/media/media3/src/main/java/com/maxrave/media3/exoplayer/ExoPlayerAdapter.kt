@@ -16,6 +16,7 @@ import com.maxrave.domain.data.player.GenericMediaMetadata
 import com.maxrave.domain.data.player.GenericPlaybackParameters
 import com.maxrave.domain.data.player.GenericTracks
 import com.maxrave.domain.data.player.PlayerConstants
+import com.maxrave.domain.mediaservice.player.hasRoomBufferedAudio
 import com.maxrave.domain.data.player.PlayerError
 import com.maxrave.domain.mediaservice.player.MediaPlayerInterface
 import com.maxrave.domain.mediaservice.player.MediaPlayerListener
@@ -181,6 +182,14 @@ class ExoPlayerAdapter(
     override val contentPosition: Long get() = exoPlayer.contentPosition
     override val playbackState: Int get() = exoPlayer.playbackState
 
+    override fun isRoomPlaybackPrepared(trackId: String): Boolean =
+        exoPlayer.currentMediaItem?.mediaId == trackId &&
+            exoPlayer.playbackState == Player.STATE_READY && !exoPlayer.playWhenReady && !exoPlayer.isPlaying &&
+            hasRoomBufferedAudio(exoPlayer.currentPosition, exoPlayer.duration, exoPlayer.bufferedPosition)
+
+    override fun isRoomPlaybackReady(trackId: String, positionMs: Long): Boolean =
+        isRoomPlaybackPrepared(trackId) && kotlin.math.abs(exoPlayer.currentPosition - positionMs) <= 250L
+
     // Navigation
     override fun hasNextMediaItem(): Boolean = exoPlayer.hasNextMediaItem()
 
@@ -213,10 +222,18 @@ class ExoPlayerAdapter(
 
     // Audio settings
     override val audioSessionId: Int get() = exoPlayer.audioSessionId
+    private var localVolume = exoPlayer.volume
     override var volume: Float
-        get() = exoPlayer.volume
+        get() = localVolume
         set(value) {
-            exoPlayer.volume = value
+            localVolume = value.coerceIn(0f, 1f)
+            exoPlayer.volume = if (roomMuted) 0f else localVolume
+        }
+
+    override var roomMuted: Boolean = false
+        set(value) {
+            field = value
+            exoPlayer.volume = if (value) 0f else localVolume
         }
 
     /**

@@ -9,11 +9,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,7 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ModalBottomSheet
@@ -426,6 +423,8 @@ fun LyricsView(
     modifier: Modifier = Modifier,
     showScrollShadows: Boolean = false,
     backgroundColor: Color = Color(0xFF242424),
+    // Fullscreen uses the immersive focus treatment without changing the saved player style.
+    immersive: Boolean = false,
     // Optional trailing slot rendered as the LAST list item, so a caller's caption scrolls with
     // the lyrics instead of sitting anchored below them. Null by default: every existing caller
     // renders exactly as before.
@@ -458,7 +457,8 @@ fun LyricsView(
     // though Settings hides the option below Android 12 — a DataStore restored from a backup, or
     // carried to another device, can still hold APPLE_MUSIC on a phone that cannot draw it.
     val lyricsStyle by dataStoreManager.lyricsStyle.collectAsStateWithLifecycle(DataStoreManager.LYRICS_STYLE_CLASSIC)
-    val appleStyle = lyricsStyle == DataStoreManager.LYRICS_STYLE_APPLE_MUSIC && isLyricsBlurSupported()
+    val blurSupported = isLyricsBlurSupported()
+    val appleStyle = immersive || (lyricsStyle == DataStoreManager.LYRICS_STYLE_APPLE_MUSIC && blurSupported)
 
     // Read here for the same reason the style is: all four call sites want the user's one choice,
     // so threading it through each of them would be four copies of the same lookup. The stored
@@ -584,11 +584,14 @@ fun LyricsView(
     }
     val backingAnchor = backingParents[currentLineIndex] ?: heldLyricIndex?.let { backingParents[it] }
     val scrollLineIndex = listOfNotNull(heldLyricIndex, overlappingLineIndexes.minOrNull(), backingAnchor).minOrNull() ?: currentLineIndex
-    LaunchedEffect(scrollLineIndex, lyricsData.lyrics.syncType, appleStyle, stagger) {
+    LaunchedEffect(scrollLineIndex, lyricsData.lyrics.syncType, appleStyle, immersive, stagger) {
         if (scrollLineIndex > -1 &&
             (lyricsData.lyrics.syncType == "LINE_SYNCED" || lyricsData.lyrics.syncType == "RICH_SYNCED")
         ) {
-            if (appleStyle) {
+            if (immersive) {
+                // A floating focal point leaves context both above and below the current line.
+                listState.animateScrollAndCentralizeItem(scrollLineIndex)
+            } else if (appleStyle) {
                 // NEAR the top, not against it: Apple leaves exactly ONE physical row of the
                 // previous lyric visible above the line being sung. Scrolling to `index - 1`
                 // instead — which is what this did first — anchors the whole previous ITEM, and a
@@ -608,10 +611,15 @@ fun LyricsView(
         // list simply runs out of content and the closing lines pile up against the bottom edge,
         // so the final third of every song reads bottom-anchored instead of top-anchored.
         val tailPadding = if (appleStyle) maxHeight * 0.72f else 0.dp
+        val immersiveFontSize = if (immersive && maxWidth >= 600.dp) 36.sp else AppleMusicLyricFontSize
+        val immersiveLineHeight = if (immersive && maxWidth >= 600.dp) 44.sp else AppleMusicLyricLineHeight
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = tailPadding),
+            contentPadding = PaddingValues(
+                top = if (immersive && !allLinesCurrent) maxHeight * 0.35f else 0.dp,
+                bottom = tailPadding,
+            ),
         ) {
             items(displayLines.lines.size) { index ->
                 val line = displayLines.lines.getOrNull(index)
@@ -671,6 +679,8 @@ fun LyricsView(
                         animationSpec = tween(240, easing = FastOutSlowInEasing),
                         label = "backingVocalPop",
                     )
+                    // Keep tap-to-seek without a rectangular press or selection overlay.
+                    val lineInteraction = remember { MutableInteractionSource() }
                     val displayWords = if (isBacking) backingVocalText(words) ?: words else words
                     val plainParts = if (!isBacking) splitTrailingBackingVocal(displayWords) else null
                     val renderLine: @Composable () -> Unit = {
@@ -702,7 +712,7 @@ fun LyricsView(
                                             currentTimeMs = current.current - lyricsOffsetMs,
                                             isCurrent = isActiveLine,
                                             heldAsComplete = isHeldLyric && index !in overlappingLineIndexes,
-                                            customFontSize = if (isBacking) 18.sp else if (appleStyle) AppleMusicLyricFontSize else null,
+                                            customFontSize = if (isBacking) 18.sp else if (appleStyle) immersiveFontSize else null,
                                             glow = if (appleStyle && isActiveLine) AppleMusicActiveLineGlow else null,
                                             pendingColorOverride = if (appleStyle) AppleMusicPendingWordColor else null,
                                             translatedColorOverride = if (appleStyle) AppleMusicTranslatedColor else null,
@@ -726,7 +736,7 @@ fun LyricsView(
                                                 if (appleStyle) {
                                                     Modifier
                                                 } else {
-                                                    Modifier.clickable {
+                                                    Modifier.clickable(interactionSource = lineInteraction, indication = null) {
                                                         onLineClick(line.startTimeMs.toFloat() * 100 / timeLine.value.total)
                                                     }
                                                 },
@@ -767,6 +777,8 @@ fun LyricsView(
                                         // the line would come out fully opaque in grey ink.
                                         isCurrent = isActiveLine || allLinesCurrent,
                                         romanizedWords = romanizedWords,
+                                        fontSize = immersiveFontSize,
+                                        lineHeight = immersiveLineHeight,
                                     )
                                 } else {
                                     // Fallback to regular line item if parsing fails
@@ -781,7 +793,7 @@ fun LyricsView(
                                         romanizedWords = romanizedWords,
                                         modifier =
                                             Modifier
-                                                .clickable {
+                                                .clickable(interactionSource = lineInteraction, indication = null) {
                                                     onLineClick(line.startTimeMs.toFloat() * 100 / timeLine.value.total)
                                                 },
                                     )
@@ -797,6 +809,8 @@ fun LyricsView(
                                     isBacking = isBacking,
                                     hasFollowingBacking = hasFollowingBacking,
                                     romanizedWords = romanizedWords,
+                                    fontSize = immersiveFontSize,
+                                    lineHeight = immersiveLineHeight,
                                     // Strictly the sung line — NOT Classic's `|| syncType != LINE_SYNCED`.
                                     // That clause keys off syncType, which lit every line of a
                                     // LINE_SYNCED sheet too and put two lit lines on screen at once.
@@ -820,7 +834,11 @@ fun LyricsView(
                                     isCurrent = isActiveLine || lyricsData.lyrics.syncType != "LINE_SYNCED",
                                     modifier =
                                         Modifier
-                                            .clickable(enabled = lyricsData.lyrics.syncType == "LINE_SYNCED") {
+                                            .clickable(
+                                                interactionSource = lineInteraction,
+                                                indication = null,
+                                                enabled = lyricsData.lyrics.syncType == "LINE_SYNCED",
+                                            ) {
                                                 onLineClick(line.startTimeMs.toFloat() * 100 / timeLine.value.total)
                                             },
                                 )
@@ -830,12 +848,7 @@ fun LyricsView(
 
                     Box(Modifier.graphicsLayer { scaleX = backingScale; scaleY = backingScale }) {
                     if (appleStyle) {
-                        // The whole wrapper is the tap target — original line AND translation — the
-                        // way AMLL's .lyricLineWrapper is, rather than each Text separately. The
-                        // press shows as a tinted rounded panel; indication is null because a
-                        // ripple centred on the finger reads as a button, and these are lyrics.
-                        val lineInteraction = remember { MutableInteractionSource() }
-                        val linePressed by lineInteraction.collectIsPressedAsState()
+                        // The original line and translation share a tap target, without a box.
                         Column(
                             modifier =
                                 Modifier
@@ -843,16 +856,7 @@ fun LyricsView(
                                     // translation only — no clip — so the blur and the glow below
                                     // still spill past the line's own box.
                                     .graphicsLayer { translationY = stagger.lagPx(index) }
-                                    // background(colour, shape), NOT clip(shape) + background().
-                                    // clip() cuts everything that leaves this line's box — which is
-                                    // exactly what blur and glow are supposed to do. It sliced the
-                                    // blur off square at the left edge and erased the bloom around
-                                    // the sung line entirely. background() with a shape paints the
-                                    // rounded press panel without clipping any of the content.
-                                    .background(
-                                        color = if (linePressed) AppleMusicLyricPressedBackground else Color.Transparent,
-                                        shape = RoundedCornerShape(AppleMusicLyricCornerRadius),
-                                    ).clickable(
+                                    .clickable(
                                         interactionSource = lineInteraction,
                                         indication = null,
                                         enabled = lyricsData.lyrics.syncType == "LINE_SYNCED" ||
@@ -875,7 +879,7 @@ fun LyricsView(
                                         .fillMaxWidth()
                                         .appleMusicLyricFocus(
                                             distanceFromCurrent,
-                                            blurEnabled = !isDragging,
+                                            blurEnabled = blurSupported && !isDragging,
                                             hasActiveLine = currentLineIndex >= 0,
                                             allLinesCurrent = allLinesCurrent,
                                         ),

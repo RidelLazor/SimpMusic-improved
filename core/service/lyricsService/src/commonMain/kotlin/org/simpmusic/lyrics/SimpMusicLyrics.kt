@@ -1,6 +1,5 @@
 package org.simpmusic.lyrics
 
-import com.maxrave.ktorext.curl.CurlLogger
 import com.maxrave.ktorext.encoding.brotli
 import com.maxrave.ktorext.getEngine
 import com.maxrave.logger.Logger
@@ -49,9 +48,7 @@ class SimpMusicLyrics {
             expectSuccess = false
             followRedirects = true
             install(HttpCache)
-            install(CurlLogger) {
-                logger = { Logger.d("SimpMusicLyrics", it) }
-            }
+            // Lyrics requests may carry bearer tokens; do not log their headers or bodies.
             install(HttpSend) {
                 maxSendCount = 100
             }

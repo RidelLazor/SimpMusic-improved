@@ -36,6 +36,15 @@ interface MediaPlayerHandler {
     var pushPlayerError: (PlayerError) -> Unit
     var showToast: (ToastType) -> Unit
 
+    /** Set by the room bridge for a guest in host-only mode. */
+    var roomGuestControlsRestricted: Boolean
+
+    /** All room guests must follow the host's song and timeline, including in shared mode. */
+    var roomGuestTrackControlsRestricted: Boolean
+
+    /** Optional room bridge interception. Return true when the local player must not toggle. */
+    var interceptRoomPlayPause: (suspend () -> Boolean)?
+
     // Playback control
     suspend fun onPlayerEvent(playerEvent: PlayerEvent)
 
@@ -413,4 +422,31 @@ sealed class ToastType(
     data class SponsorBlockSkip(
         val category: String,
     ) : ToastType(category)
+}
+
+/** Events that can change the current song or its position. */
+fun isRoomGuestTrackEvent(event: PlayerEvent): Boolean =
+    event == PlayerEvent.Backward || event == PlayerEvent.Forward ||
+        event == PlayerEvent.Next || event == PlayerEvent.Previous ||
+        event == PlayerEvent.SkipToPrevious || event == PlayerEvent.Stop ||
+        event == PlayerEvent.Shuffle || event == PlayerEvent.Repeat ||
+        event is PlayerEvent.UpdateProgress
+
+/** In host-only rooms a guest can still adjust local volume and like a song. */
+fun isRoomGuestEventAllowed(event: PlayerEvent): Boolean =
+    event is PlayerEvent.UpdateVolume || event == PlayerEvent.ToggleLike
+
+/** A guest may edit upcoming tracks, but may never remove the item currently playing.
+ * Unknown current media or an invalid/stale row fails closed while restricted. */
+fun canRemoveRoomQueueItem(
+    guestTrackRestricted: Boolean,
+    guestAllControlsRestricted: Boolean,
+    displayedIds: List<String>,
+    currentId: String?,
+    position: Int,
+): Boolean {
+    val selected = displayedIds.getOrNull(position) ?: return false
+    if (guestAllControlsRestricted) return false
+    if (!guestTrackRestricted) return true
+    return !currentId.isNullOrBlank() && selected != currentId
 }

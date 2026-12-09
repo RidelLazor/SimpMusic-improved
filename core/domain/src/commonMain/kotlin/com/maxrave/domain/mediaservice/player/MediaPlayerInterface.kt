@@ -61,6 +61,16 @@ interface MediaPlayerInterface {
     fun removeMediaItem(index: Int)
 
     /**
+     * Remove only if the player-thread playlist still contains [expectedMediaId] at [index]
+     * and that entry is not current. A queued operation must re-check at mutation time.
+     * [onResult] is called once, before the resulting timeline notification. Implementations
+     * without an atomic player-thread operation fail closed.
+     */
+    fun removeRoomGuestMediaItem(index: Int, expectedMediaId: String, onResult: (Boolean) -> Unit) {
+        onResult(false)
+    }
+
+    /**
      * Removes `[fromIndex, toIndex)` of already-played tracks as ONE operation: one timeline
      * notification, one precache pass. Removing the same range one item at a time is what makes a
      * queue trim as expensive as the batch append in #2504.
@@ -125,6 +135,16 @@ interface MediaPlayerInterface {
     val contentPosition: Long
     val playbackState: Int
 
+    /**
+     * Native-backed, fail-closed checks for the strict room barrier. A player
+     * implementation must explicitly opt in; the adapter's UI READY state and
+     * optimistic seek position alone are not proof that media is buffered.
+     * Called from the player-facing Main thread.
+     */
+    fun isRoomPlaybackPrepared(trackId: String): Boolean = false
+
+    fun isRoomPlaybackReady(trackId: String, positionMs: Long): Boolean = false
+
     // Navigation
     fun hasNextMediaItem(): Boolean
 
@@ -139,6 +159,9 @@ interface MediaPlayerInterface {
     // Audio settings
     val audioSessionId: Int
     var volume: Float
+
+    /** Local-only room mute. It must not change the saved volume or stop the timeline. */
+    var roomMuted: Boolean
 
     /**
      * Attenuation applied on top of [volume] while the sleep timer fades playback out,
@@ -161,6 +184,12 @@ interface MediaPlayerInterface {
      * DataStore instead would lose the user's real preference if the process died mid-room.
      */
     var crossfadeSuppressed: Boolean
+
+    /** Guests in strict rooms must wait for the host's track change at end-of-track.
+     * Unsupported backends default to off and must not be treated as beta-verified. */
+    var roomGuestAutoAdvanceSuppressed: Boolean
+        get() = false
+        set(value) { }
 
     /**
      * `mediaId`s of the tracks that came from the album currently loaded in the queue, or empty
@@ -282,3 +311,8 @@ interface MediaPlayerInterface {
 // What a backend that cannot list its outputs reports: nothing, and never anything else.
 private val NO_AUDIO_OUTPUTS: StateFlow<List<AudioOutput>> = MutableStateFlow(emptyList())
 private val NO_EIGHT_D: StateFlow<Boolean> = MutableStateFlow(false)
+
+/** Call on the player mutation thread, using the current playlist rather than an earlier snapshot. */
+fun canRemoveRoomPlayerItem(ids: List<String>, currentIndex: Int, index: Int, expectedMediaId: String): Boolean =
+    currentIndex in ids.indices && index in ids.indices && index != currentIndex &&
+        expectedMediaId.isNotBlank() && ids[index] == expectedMediaId

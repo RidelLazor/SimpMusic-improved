@@ -44,6 +44,9 @@ import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.MixForYouDestination
 import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
+import com.maxrave.simpmusic.ui.theme.poleSurface
+import com.maxrave.simpmusic.ui.theme.LocalPoleAppearance
+import com.maxrave.simpmusic.ui.theme.PoleAppearance
 import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -129,7 +132,10 @@ fun AppBottomNavigationBar(
     }
 
     NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = if (LocalPoleAppearance.current == PoleAppearance.GLASS || LocalPoleAppearance.current == PoleAppearance.EXPRESSIVE)
+            Modifier.padding(horizontal = 8.dp).poleSurface(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp), MaterialTheme.colorScheme.surfaceContainer)
+        else Modifier,
+        containerColor = if (LocalPoleAppearance.current == PoleAppearance.GLASS || LocalPoleAppearance.current == PoleAppearance.EXPRESSIVE) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp,
         windowInsets = NavigationBarDefaults.windowInsets,

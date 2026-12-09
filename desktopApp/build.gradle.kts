@@ -230,6 +230,7 @@ compose.desktop {
                             <key>CFBundleURLSchemes</key>
                             <array>
                                 <string>simpmusic</string>
+                                <string>polemusic</string>
                             </array>
                         </dict>
                     </array>
@@ -453,7 +454,7 @@ tasks.register("packageConveyorAppImage") {
             |Terminal=false
             |Categories=Audio;AudioVideo;
             |StartupWMClass=PoleMusic
-            |MimeType=x-scheme-handler/simpmusic;x-scheme-handler/wordbyword;
+            |MimeType=x-scheme-handler/simpmusic;x-scheme-handler/polemusic;x-scheme-handler/wordbyword;
             |
             """.trimMargin(),
         )
@@ -483,7 +484,7 @@ tasks.register("packageConveyorAppImage") {
             |# several versions integrated (AppImageLauncher writes an entry per AppImage, each claiming
             |# the schemes), xdg-open took the first entry by name, an old version: it lost the Discord
             |# and Last.fm callbacks, since it hands links to the running app the old way (#2894).
-            |xdg-mime default com-maxrave-simpmusic-MainKt.desktop x-scheme-handler/simpmusic x-scheme-handler/wordbyword 2>/dev/null || true
+            |xdg-mime default com-maxrave-simpmusic-MainKt.desktop x-scheme-handler/simpmusic x-scheme-handler/polemusic x-scheme-handler/wordbyword 2>/dev/null || true
             |
             |# Cap glibc's per-thread malloc arenas.
             |#

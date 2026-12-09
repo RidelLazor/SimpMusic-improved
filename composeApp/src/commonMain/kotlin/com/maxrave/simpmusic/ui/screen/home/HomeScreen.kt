@@ -179,6 +179,8 @@ import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
+import com.maxrave.simpmusic.ui.theme.LocalPoleAppearance
+import com.maxrave.simpmusic.ui.theme.PoleAppearance
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
 import com.maxrave.simpmusic.ui.theme.desktopPanelDark
 import com.maxrave.simpmusic.ui.theme.typo
@@ -905,21 +907,43 @@ fun HomeScreen(
 /** An editorial welcome panel rather than another media shelf. Uses theme colors and no animation. */
 @Composable
 private fun PoleMusicWelcome(onSearch: () -> Unit, onLibrary: () -> Unit) {
+    val appearance = LocalPoleAppearance.current
+    val scheme = MaterialTheme.colorScheme
+    val shape = when (appearance) {
+        PoleAppearance.MINIMAL -> RoundedCornerShape(8.dp)
+        PoleAppearance.EXPRESSIVE -> RoundedCornerShape(topStart = 8.dp, topEnd = 36.dp, bottomEnd = 8.dp, bottomStart = 36.dp)
+        else -> RoundedCornerShape(24.dp)
+    }
+    val heroBrush = when (appearance) {
+        PoleAppearance.MINIMAL -> Brush.linearGradient(listOf(scheme.surfaceContainerHigh, scheme.surfaceContainerHigh))
+        PoleAppearance.BOLD -> Brush.linearGradient(listOf(scheme.primaryContainer, scheme.tertiaryContainer))
+        PoleAppearance.GLASS -> Brush.linearGradient(listOf(scheme.primaryContainer.copy(alpha = .76f), scheme.surfaceContainerHigh.copy(alpha = .82f)))
+        PoleAppearance.EXPRESSIVE -> Brush.linearGradient(listOf(scheme.secondaryContainer, scheme.primaryContainer))
+        else -> Brush.linearGradient(listOf(scheme.primaryContainer, scheme.surfaceContainerHigh))
+    }
+    val heroInk = if (appearance == PoleAppearance.MINIMAL || appearance == PoleAppearance.GLASS)
+        scheme.onSurface else scheme.onPrimaryContainer
     Column(
         Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp)
-            .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 30.dp, bottomEnd = 8.dp, bottomStart = 30.dp))
-            .background(MaterialTheme.colorScheme.primaryContainer)
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+            .clip(shape).background(heroBrush)
+            .padding(horizontal = 20.dp, vertical = if (appearance == PoleAppearance.BOLD) 26.dp else 20.dp),
     ) {
         Text(stringResource(Res.string.pole_home_kicker), style = typo().bodySmall,
-            color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1)
+            color = heroInk, maxLines = 1)
         Spacer(Modifier.height(5.dp))
-        Text(stringResource(Res.string.pole_home_title), style = typo().headlineSmall,
-            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 2)
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TextButton(onClick = onSearch) { Text(stringResource(Res.string.pole_home_search), color = MaterialTheme.colorScheme.onPrimaryContainer) }
-            TextButton(onClick = onLibrary) { Text(stringResource(Res.string.pole_home_library), color = MaterialTheme.colorScheme.onPrimaryContainer) }
+        Text(stringResource(Res.string.pole_home_title),
+            style = if (appearance == PoleAppearance.MINIMAL) typo().headlineSmall else typo().headlineMedium,
+            fontWeight = FontWeight.Bold, color = heroInk, maxLines = 2)
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onSearch,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(heroInk.copy(alpha = .11f))) {
+                Text(stringResource(Res.string.pole_home_search), color = heroInk)
+            }
+            TextButton(onClick = onLibrary,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(heroInk.copy(alpha = .07f))) {
+                Text(stringResource(Res.string.pole_home_library), color = heroInk)
+            }
         }
     }
 }
@@ -1043,6 +1067,20 @@ private fun HomeAccountButton(
                     navController.navigate(NotificationDestination)
                 },
             )
+            if (!signedIn) {
+                Button(
+                    onClick = {
+                        menuOpen = false
+                        navController.navigate(LoginDestination)
+                    },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    Text(stringResource(Res.string.log_in_to_YouTube), color = LocalContentColor.current)
+                }
+            }
         }
     }
 }

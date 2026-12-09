@@ -16,6 +16,14 @@ class ListenTogetherLinkTest {
     }
 
     @Test
+    fun supportsBrandedAndLegacyLinksWithoutAutoJoining() {
+        assertEquals("polemusic://listen-together?code=ABCD1234", listenTogetherLink("ABCD1234"))
+        assertEquals("ABCD1234", roomCodeFromText("polemusic://listen-together?code=abcd1234"))
+        assertEquals("ABCD1234", roomCodeFromText("simpmusic://listen-together?code=abcd1234"))
+        assertNull(roomCodeFromText("polemusic://watch?code=ABCD1234"))
+    }
+
+    @Test
     fun acceptsBareCodesInAnyCase() {
         assertEquals("ABCD1234", roomCodeFromText("ABCD1234"))
         assertEquals("ABCD1234", roomCodeFromText("  abcd1234\n"))

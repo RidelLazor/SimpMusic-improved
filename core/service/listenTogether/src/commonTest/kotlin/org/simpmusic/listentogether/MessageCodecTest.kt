@@ -21,6 +21,37 @@ class MessageCodecTest {
     private val proto = ProtoBuf { encodeDefaults = true }
 
     @Test
+    fun poleSharedModeFieldsDecodeAndHostOnlyRemainsTheDefault() {
+        // Protobuf bytes, generated independently: username="Host", field 2=true.
+        val shared = byteArrayOf(0x0a, 0x04, 0x48, 0x6f, 0x73, 0x74, 0x10, 0x01)
+        val legacy = byteArrayOf(0x0a, 0x04, 0x48, 0x6f, 0x73, 0x74)
+        assertEquals(CreateRoomPayload("Host", true), proto.decodeFromByteArray(CreateRoomPayload.serializer(), shared))
+        assertEquals(CreateRoomPayload("Host", false), proto.decodeFromByteArray(CreateRoomPayload.serializer(), legacy))
+        val (_, bytes) = codec.decode(codec.encode(MessageTypes.CREATE_ROOM, CreateRoomPayload("Host", true)))
+        assertTrue(bytes.contentEquals(shared))
+    }
+
+    @Test
+    fun capabilityAndOriginFieldsArePreserved() {
+        val caps = ClientCapabilities(true, true, "test", listOf("pole_shared_control_v1", "origin_tag"))
+        val (_, bytes) = codec.decode(codec.encode(MessageTypes.CLIENT_CAPABILITIES, caps))
+        assertEquals(caps, proto.decodeFromByteArray(ClientCapabilities.serializer(), bytes))
+        val action = PlaybackActionPayload(action = "seek", originUserId = "guest", hostSequence = 3)
+        val (_, actionBytes) = codec.decode(codec.encode(MessageTypes.PLAYBACK_ACTION, action))
+        assertEquals(action, codec.decodePayload(MessageTypes.SYNC_PLAYBACK, actionBytes))
+    }
+
+    @Test
+    fun strictBarrierRevisionMatchesProtoFieldEight() {
+        // Independently formed proto: track_id="song", generation=2, revision=150.
+        val bytes = byteArrayOf(0x0a, 0x04, 0x73, 0x6f, 0x6e, 0x67, 0x10, 0x02, 0x40, 0x96.toByte(), 0x01)
+        val result = codec.decodePayload(MessageTypes.POLE_BARRIER, bytes) as PoleBarrierPayload
+        assertEquals("song", result.trackId)
+        assertEquals(2L, result.generation)
+        assertEquals(150L, result.revision)
+    }
+
+    @Test
     fun playbackTimingFieldsSurviveARoundTrip() {
         val action =
             PlaybackActionPayload(

@@ -673,23 +673,27 @@ class MacOSMediaIntegration private constructor() {
 
             // Create mutable copy
             val mutableInfo = ObjC.msg(currentInfo, "mutableCopy") ?: return
+            try {
+                // Update elapsed time using framework constant
+                val elapsedKey = MPConstants.elapsedPlaybackTime
+                val elapsedValue = ObjC.nsNumber(elapsedSeconds)
+                if (elapsedKey != null && elapsedValue != null) {
+                    ObjC.dictionarySetObject(mutableInfo, elapsedValue, elapsedKey)
+                }
 
-            // Update elapsed time using framework constant
-            val elapsedKey = MPConstants.elapsedPlaybackTime
-            val elapsedValue = ObjC.nsNumber(elapsedSeconds)
-            if (elapsedKey != null && elapsedValue != null) {
-                ObjC.dictionarySetObject(mutableInfo, elapsedValue, elapsedKey)
+                // Update playback rate using framework constant
+                val rateKey = MPConstants.playbackRate
+                val rateValue = ObjC.nsNumber(playbackRate)
+                if (rateKey != null && rateValue != null) {
+                    ObjC.dictionarySetObject(mutableInfo, rateValue, rateKey)
+                }
+
+                // Set updated info
+                ObjC.msg(infoCenter, "setNowPlayingInfo:", mutableInfo)
+            } finally {
+                // mutableCopy follows Objective-C ownership rules: balance the retained copy.
+                ObjC.msg(mutableInfo, "release")
             }
-
-            // Update playback rate using framework constant
-            val rateKey = MPConstants.playbackRate
-            val rateValue = ObjC.nsNumber(playbackRate)
-            if (rateKey != null && rateValue != null) {
-                ObjC.dictionarySetObject(mutableInfo, rateValue, rateKey)
-            }
-
-            // Set updated info
-            ObjC.msg(infoCenter, "setNowPlayingInfo:", mutableInfo)
         } catch (e: Exception) {
             Logger.e(TAG, "Failed to update elapsed time: ${e.message}", e)
         }
@@ -877,17 +881,20 @@ class MacOSMediaIntegration private constructor() {
 
             // Create mutable copy
             val mutableInfo = ObjC.msg(currentInfo, "mutableCopy") ?: return
+            try {
+                // Set artwork
+                val artworkKey = MPConstants.artwork
+                if (artworkKey != null) {
+                    ObjC.dictionarySetObject(mutableInfo, artwork, artworkKey)
+                }
 
-            // Set artwork
-            val artworkKey = MPConstants.artwork
-            if (artworkKey != null) {
-                ObjC.dictionarySetObject(mutableInfo, artwork, artworkKey)
+                // Set updated info
+                ObjC.msg(infoCenter, "setNowPlayingInfo:", mutableInfo)
+
+                Logger.d(TAG, "Updated now playing artwork")
+            } finally {
+                ObjC.msg(mutableInfo, "release")
             }
-
-            // Set updated info
-            ObjC.msg(infoCenter, "setNowPlayingInfo:", mutableInfo)
-
-            Logger.d(TAG, "Updated now playing artwork")
         } catch (e: Exception) {
             Logger.e(TAG, "Failed to update artwork: ${e.message}", e)
         }

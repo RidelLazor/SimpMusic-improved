@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.theme.poleSurface
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -182,8 +184,7 @@ fun SettingGroup(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .clip(SettingGroupShape)
-                                    .background(settingGroupBackground())
+                                    .poleSurface(SettingGroupShape, settingGroupBackground())
                                     .drawWithContent {
                                         // The first row's hairline would sit on the card's own edge, so that strip is
                                         // left undrawn. Clipped rather than painted over: the card is translucent.

@@ -19,6 +19,7 @@ import com.maxrave.domain.extension.isVideo
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.player.BassEnvelope
 import com.maxrave.domain.mediaservice.player.MediaPlayerInterface
+import com.maxrave.domain.mediaservice.player.canRemoveRoomPlayerItem
 import com.maxrave.domain.mediaservice.player.MediaPlayerListener
 import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.logger.Logger
@@ -153,6 +154,9 @@ class MpvPlayerAdapter(
     @Volatile
     private var currentPlayer: MpvPlayer? = null
 
+    // The visible playlist can advance before the underlying handle is swapped.
+    @Volatile private var roomActiveMediaId: String? = null
+
     // Tracks whether the current player is actually rendering video
     // (based on PlayableSource.isVideo, not GenericMediaItem metadata)
     @Volatile
@@ -170,6 +174,9 @@ class MpvPlayerAdapter(
     /** Sleep-timer fade gain, kept apart from [internalVolume] so the user's level survives it. */
     @Volatile
     private var internalSleepFadeFactor = 1.0f
+
+    @Volatile
+    private var internalRoomMuted = false
 
     private val eightDOrbit = EightDOrbit()
     private val _eightDAvailable = MutableStateFlow(true)
@@ -229,6 +236,9 @@ class MpvPlayerAdapter(
 
     /** See MediaPlayerInterface.crossfadeSuppressed — set while in a Listen Together room. */
     override var crossfadeSuppressed: Boolean = false
+
+    @Volatile
+    override var roomGuestAutoAdvanceSuppressed: Boolean = false
 
     @Volatile
     private var crossfadeDurationMs = 5000
@@ -419,7 +429,7 @@ class MpvPlayerAdapter(
                 // attenuated with nothing to ever restore it.
                 if (internalSleepFadeFactor < 1f) {
                     internalSleepFadeFactor = 1f
-                    forEachLiveHandle { it.setSleepFadeVolume(100) }
+                    forEachLiveHandle { it.setSleepFadeVolume(if (internalRoomMuted) 0 else 100) }
                 }
             }
         }
@@ -439,6 +449,8 @@ class MpvPlayerAdapter(
     override fun seekTo(positionMs: Long) {
         // A live broadcast is followed at its live edge: its seek bar shows LIVE, not a length.
         if (isCurrentTrackLive()) return
+        // Invalidate native room readiness before this async seek is queued.
+        currentPlayer?.invalidateRoomSeek()
         // Updated here rather than inside the coroutine so the UI reflects the seek immediately.
         cachedPosition = positionMs
         // The mpv call hops to the player thread, same as the volume setters: reaching into a
@@ -490,6 +502,7 @@ class MpvPlayerAdapter(
             unpinCurrent()
             currentPlayer?.release()
             currentPlayer = null
+            roomActiveMediaId = null
             currentPlayerIsVideo = false
             _currentVideoFrames.value = null
             loadAndPlayTrackInternal(mediaItemIndex, positionMs, shouldPlay)
@@ -728,6 +741,28 @@ class MpvPlayerAdapter(
         }
     }
 
+    override fun removeRoomGuestMediaItem(index: Int, expectedMediaId: String, onResult: (Boolean) -> Unit) {
+        coroutineScope.launch {
+            // Re-check on the player's queued mutation path; callers' earlier UI indices may
+            // already be stale. Full safety also requires all playlist writers to use this queue.
+            if (isCrossfading || !canRemoveRoomPlayerItem(
+                    playlist.map { it.mediaId }, localCurrentMediaItemIndex, index, expectedMediaId,
+                )) {
+                onResult(false)
+                return@launch
+            }
+            val track = playlist.removeAt(index)
+            if (internalShuffleModeEnabled) removeFromShuffleOrder(index)
+            pinnedNextItems.remove(track)
+            if (index < localCurrentMediaItemIndex) localCurrentMediaItemIndex--
+            onResult(true) // update the handler's queue before notifying timeline listeners
+            precachedPlayers.remove(track.mediaId)?.let { cached -> cleanupPlayerInternal(cached.player) }
+            clearPrecacheExceptCurrentInternal()
+            triggerPrecachingInternal()
+            notifyTimelineChanged("TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED")
+        }
+    }
+
     /**
      * Drops `[fromIndex, toIndex)` of already-played tracks in one pass: one precache pass, one
      * timeline notification — the per-item versions of those are what the queue trim must not
@@ -953,6 +988,17 @@ class MpvPlayerAdapter(
                 InternalState.PAUSED -> PlayerConstants.STATE_READY
             }
 
+    override fun isRoomPlaybackPrepared(trackId: String): Boolean {
+        val player = currentPlayer ?: return false
+        return !isCrossfading && !internalPlayWhenReady && !isPlaying &&
+            roomActiveMediaId == trackId && currentMediaItem?.mediaId == trackId && player.roomPrepared()
+    }
+
+    override fun isRoomPlaybackReady(trackId: String, positionMs: Long): Boolean {
+        val player = currentPlayer ?: return false
+        return isRoomPlaybackPrepared(trackId) && player.roomReadyAt(positionMs)
+    }
+
     // ========== Navigation ==========
 
     // Repeat One only loops a track that ends on its own (handleTrackEndInternal);
@@ -1134,6 +1180,16 @@ class MpvPlayerAdapter(
             internalAlbumTrackIds = value
         }
 
+    override var roomMuted: Boolean
+        get() = internalRoomMuted
+        set(value) {
+            internalRoomMuted = value
+            coroutineScope.launch {
+                val percent = (if (internalRoomMuted) 0f else internalSleepFadeFactor) * 100
+                forEachLiveHandle { it.setSleepFadeVolume(percent.toInt()) }
+            }
+        }
+
     override var sleepFadeFactor: Float
         get() = internalSleepFadeFactor
         set(value) {
@@ -1152,7 +1208,7 @@ class MpvPlayerAdapter(
             coroutineScope.launch {
                 // Re-read rather than capture: if the queue backs up, the pending writes collapse
                 // onto the newest value instead of replaying a stale ramp.
-                val percent = (internalSleepFadeFactor * 100).toInt()
+                val percent = ((if (internalRoomMuted) 0f else internalSleepFadeFactor) * 100).toInt()
                 forEachLiveHandle { it.setSleepFadeVolume(percent) }
             }
         }
@@ -1189,7 +1245,7 @@ class MpvPlayerAdapter(
     private fun MpvPlayer.applyPlaybackLevels() {
         setVolumeLevels(
             master = (internalVolume * 100).toInt(),
-            sleep = (internalSleepFadeFactor * 100).toInt(),
+            sleep = ((if (internalRoomMuted) 0f else internalSleepFadeFactor) * 100).toInt(),
         )
         setRate(internalPlaybackSpeed)
         applyPitch()
@@ -1665,22 +1721,26 @@ class MpvPlayerAdapter(
                     // mpv native calls on the service thread
                     cleanupCurrentPlayerInternal()
                     currentPlayer = player
+                    roomActiveMediaId = videoId
                     currentPlayerIsVideo = player.videoFrames != null
                     _currentVideoFrames.value = player.videoFrames
                     setupPlayerEventsInternal(player)
                     player.applyPlaybackLevels()
 
+                    // A pause arriving during URL resolution overrides the old
+                    // shouldPlay snapshot before the native file is started.
+                    val playNow = shouldPlay && internalPlayWhenReady
                     if (cachedPrecache != null) {
                         // The precached handle already has the file loaded and held paused;
                         // unpausing is all that is needed (VLC needed an explicit play() here too).
-                        if (shouldPlay) {
+                        if (playNow) {
                             player.play()
                         }
                         Logger.d(TAG, "Playing from precache for $videoId")
                     } else {
                         val source = resolvedSource
                         if (source != null) {
-                            player.loadFile(buildPlaybackUrl(source), startPaused = !shouldPlay)
+                            player.loadFile(buildPlaybackUrl(source), startPaused = !playNow)
                         } else {
                             Logger.e(TAG, "resolvedSource is null — should not happen")
                             transitionToState(InternalState.ERROR)
@@ -1960,6 +2020,7 @@ class MpvPlayerAdapter(
 
         currentPlayer?.let { cleanupPlayerInternal(it) }
         currentPlayer = null
+        roomActiveMediaId = null
         currentPlayerIsVideo = false
         _currentVideoFrames.value = null
     }
@@ -2039,6 +2100,10 @@ class MpvPlayerAdapter(
             Logger.d(TAG, "handleTrackEndInternal: crossfade in progress, ignoring track end")
             return
         }
+
+        // A strict-room guest stays at the end until the host selects the next track.
+        // Do not turn end-of-stream into a shared pause command.
+        if (roomGuestAutoAdvanceSuppressed) return
 
         val shouldCrossfade =
             crossfadeEnabled &&
@@ -2339,6 +2404,7 @@ class MpvPlayerAdapter(
 
         // Promote the incoming track (A+1).
         currentPlayer = incoming
+        roomActiveMediaId = currentMediaItem?.mediaId
         currentPlayerIsVideo = incoming.videoFrames != null
         _currentVideoFrames.value = incoming.videoFrames
         secondaryPlayer = null
@@ -2538,6 +2604,7 @@ class MpvPlayerAdapter(
 
         // Promote secondary to current
         currentPlayer = nextPlayer
+        roomActiveMediaId = playlist.getOrNull(nextIndex)?.mediaId
         currentPlayerIsVideo = nextPlayer.videoFrames != null
         _currentVideoFrames.value = nextPlayer.videoFrames
         secondaryPlayer = null

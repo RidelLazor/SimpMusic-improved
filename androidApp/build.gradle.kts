@@ -103,7 +103,15 @@ android {
             }
         }
         debug {
-            isMinifyEnabled = false
+            // Opt-in for a smaller preview that can update the existing debug-signed package.
+            // This is not a production signing configuration.
+            val optimizedPreview = providers.gradleProperty("poleOptimizedPreview").orNull == "true"
+            isMinifyEnabled = optimizedPreview
+            isShrinkResources = optimizedPreview
+            if (optimizedPreview) {
+                isDebuggable = false
+                proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            }
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
         }

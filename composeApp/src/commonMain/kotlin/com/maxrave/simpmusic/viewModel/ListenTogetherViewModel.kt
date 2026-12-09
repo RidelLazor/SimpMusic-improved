@@ -34,7 +34,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class ListenTogetherViewModel(
     private val repository: ListenTogetherRepository,
     private val dataStore: DataStoreManager,
-    bridge: ListenTogetherPlaybackBridge,
+    private val bridge: ListenTogetherPlaybackBridge,
 ) : ViewModel() {
     init {
         // The bridge is a singleton that outlives this screen; starting it here is simply the
@@ -102,6 +102,13 @@ class ListenTogetherViewModel(
         }
     }
 
+    val localMuted = bridge.localMuted
+    val castState = bridge.castState
+
+    fun setLocalMuted(value: Boolean) = bridge.setLocalMuted(value)
+
+    fun sendChat(text: String) = repository.sendChat(text)
+
     fun connect() = repository.connect()
 
     fun disconnect() {
@@ -112,14 +119,15 @@ class ListenTogetherViewModel(
     fun createRoom() {
         val name = _displayName.value.trim()
         if (!formIsReady(roomFormProblems(name))) return
-        whenConnected { repository.createRoom(name) }
+        // A beta room must not silently fall back to host-only or unsynchronized playback.
+        whenConnected { repository.createRoom(name, sharedControl = true, requireBetaFeatures = true) }
     }
 
     fun joinRoom() {
         val name = _displayName.value.trim()
         val code = _roomCodeInput.value
         if (!formIsReady(roomFormProblems(name, code))) return
-        whenConnected { repository.joinRoom(code, name) }
+        whenConnected { repository.joinRoom(code, name, requireBetaFeatures = true) }
     }
 
     private fun formIsReady(problems: Set<RoomFormProblem>): Boolean {

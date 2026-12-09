@@ -29,6 +29,7 @@ import org.koin.core.component.inject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.error
 import simpmusic.composeapp.generated.resources.loading
+import simpmusic.composeapp.generated.resources.room_host_controls_only
 
 abstract class BaseViewModel :
     ViewModel(),
@@ -118,7 +119,21 @@ abstract class BaseViewModel :
     /**
      * Communicate with SimpleMediaServiceHandler to load media item
      */
+    /** Check at the UI entry point; the room bridge must still use the player directly. */
+    fun ensureRoomControlAllowed(): Boolean {
+        if (!mediaPlayerHandler.roomGuestControlsRestricted) return true
+        makeToast(getString(Res.string.room_host_controls_only))
+        return false
+    }
+
+    fun ensureRoomTrackControlAllowed(): Boolean {
+        if (!mediaPlayerHandler.roomGuestTrackControlsRestricted) return true
+        makeToast(getString(Res.string.room_host_controls_only))
+        return false
+    }
+
     fun setQueueData(queueData: QueueData.Data) {
+        if (!ensureRoomTrackControlAllowed()) return
         mediaPlayerHandler.reset()
         mediaPlayerHandler.setQueueData(queueData)
     }
@@ -128,7 +143,9 @@ abstract class BaseViewModel :
         type: String,
         index: Int? = null,
     ) {
+        if (!ensureRoomTrackControlAllowed()) return
         viewModelScope.launch {
+            if (!ensureRoomTrackControlAllowed()) return@launch
             mediaPlayerHandler.loadMediaItem(
                 anyTrack = anyTrack,
                 type = type,
@@ -138,6 +155,7 @@ abstract class BaseViewModel :
     }
 
     fun shufflePlaylist(firstRowId: Int) {
+        if (!ensureRoomControlAllowed()) return
         mediaPlayerHandler.shufflePlaylist(firstRowId)
     }
 

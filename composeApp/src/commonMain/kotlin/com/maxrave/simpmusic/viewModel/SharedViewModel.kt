@@ -106,6 +106,7 @@ import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -319,10 +320,10 @@ class SharedViewModel(
                             // A live stream's "total" is the seek window mpv reports, and it grows with
                             // every new segment — not a new length, so it must not re-run what a new
                             // length triggers (this fired every few seconds for as long as one played).
-                            val sameLiveStream = old.first.isLive && new.first.isLive
-                            (old.first.total.toString() + old.second.songEntity?.videoId).hashCode() ==
-                                (new.first.total.toString() + new.second.songEntity?.videoId).hashCode() ||
-                                (sameLiveStream && old.second.songEntity?.videoId == new.second.songEntity?.videoId)
+                            sameTimelineRefreshKey(
+                                old.first.total, old.first.isLive, old.second.songEntity?.videoId,
+                                new.first.total, new.first.isLive, new.second.songEntity?.videoId,
+                            )
                         }.collectLatest {
                             val nowPlaying = it.second
                             val timeline = it.first
@@ -1003,8 +1004,10 @@ class SharedViewModel(
     }
 
     fun loadSharedMediaItem(videoId: String) {
+        if (!ensureRoomTrackControlAllowed()) return
         viewModelScope.launch {
             val localSong = songRepository.getSongById(videoId).firstOrNull()
+            if (!ensureRoomTrackControlAllowed()) return@launch
             if (localSong != null) {
                 val track = localSong.toTrack()
                 mediaPlayerHandler.setQueueData(
@@ -1023,6 +1026,7 @@ class SharedViewModel(
                     val track = response.data
                     when (response) {
                         is Resource.Success if (track != null) -> {
+                            if (!ensureRoomTrackControlAllowed()) return@collectLatest
                             mediaPlayerHandler.setQueueData(
                                 QueueData.Data(
                                     listTracks = arrayListOf(track),
@@ -1051,8 +1055,9 @@ class SharedViewModel(
         type: String,
         index: Int? = null,
     ) {
+        if (!ensureRoomTrackControlAllowed()) return
         viewModelScope.launch {
-            mediaPlayerHandler.clearMediaItems()
+            if (!ensureRoomTrackControlAllowed()) return@launch
             songRepository.insertSong(track.toSongEntity()).lastOrNull()?.let {
                 println("insertSong: $it")
                 songRepository
@@ -1070,9 +1075,14 @@ class SharedViewModel(
                     track.videoId,
                 )
             }
-            withContext(Dispatchers.Main) {
+            val loaded = withContext(Dispatchers.Main) {
+                // The player handler replaces the current item itself. Do not clear it before
+                // suspended metadata work: the user may join a room while that work is pending.
+                if (!ensureRoomTrackControlAllowed()) return@withContext false
                 mediaPlayerHandler.addMediaItem(track.toGenericMediaItem(), playWhenReady = type != RECOVER_TRACK_QUEUE)
+                true
             }
+            if (!loaded) return@launch
 
             when (type) {
                 SONG_CLICK -> {
@@ -1112,6 +1122,10 @@ class SharedViewModel(
 
     fun onUIEvent(uiEvent: UIEvent) =
         viewModelScope.launch {
+            if (uiEvent !is UIEvent.UpdateVolume && uiEvent != UIEvent.ToggleLike && !ensureRoomControlAllowed()) return@launch
+            if ((uiEvent == UIEvent.Backward || uiEvent == UIEvent.Forward || uiEvent == UIEvent.Next ||
+                    uiEvent == UIEvent.Previous || uiEvent == UIEvent.SkipToPrevious || uiEvent == UIEvent.Stop ||
+                    uiEvent is UIEvent.UpdateProgress) && !ensureRoomTrackControlAllowed()) return@launch
             when (uiEvent) {
                 UIEvent.Backward -> {
                     mediaPlayerHandler.onPlayerEvent(
@@ -1380,6 +1394,7 @@ class SharedViewModel(
     }
 
     fun stopPlayer() {
+        if (!ensureRoomTrackControlAllowed()) return
         lyricsRequest.cancel()
         _nowPlayingScreenData.value = NowPlayingScreenData.initial()
         _nowPlayingState.value = null
@@ -1713,6 +1728,51 @@ class SharedViewModel(
         provider: LyricsProvider,
     ): Boolean = id?.let { lyricsCanvasRepository.isLyricsDeleted(videoId, provider.name, it) } == true
 
+    /** A reference is optional; provider faults must not interrupt normal lyric display. */
+    private suspend fun <T> optionalLyricsReference(block: suspend () -> T): T? =
+        try {
+            block()
+        } catch (cancelled: CancellationException) {
+            // A song change cancels the lookup; never let an old result replace a new song.
+            throw cancelled
+        } catch (_: Exception) {
+            Logger.w(tag, "Optional lyrics reference unavailable")
+            null
+        }
+
+    /** Restore boundaries without changing timed words; first display stays immediate. */
+    private suspend fun repairSplitWords(
+        original: Lyrics,
+        song: SongEntity,
+        artist: String,
+        duration: Int,
+    ): Lyrics? {
+        if (original.syncType != "RICH_SYNCED") return null
+        return optionalLyricsReference {
+            withTimeoutOrNull(5_000L) {
+                val lrclib = lyricsCanvasRepository.getLrclibLyricsData(artist, song.title, duration).firstOrNull()
+                val lrclibData = lrclib?.data
+                if (lrclib is Resource.Success && lrclibData != null &&
+                    !lrclibData.isDeleted(song.videoId, LyricsProvider.LRCLIB)
+                ) {
+                    restoreRichSyncWordBoundaries(original, lrclibData)?.let { return@withTimeoutOrNull it }
+                }
+                // Only use the app's existing Spotify integration when the user enabled it.
+                // No external or leaked credentials are bundled or fetched.
+                if (dataStoreManager.spotifyLyrics.first() != TRUE) return@withTimeoutOrNull null
+                val track = song.toTrack()
+                val spotify = lyricsCanvasRepository.getSpotifyLyrics(
+                    dataStoreManager, "${song.title} $artist", duration, track.title,
+                    track.artists?.map { it.name }.orEmpty(),
+                ).firstOrNull()
+                val spotifyData = spotify?.data
+                if (spotify is Resource.Success && spotifyData != null &&
+                    !spotifyData.isDeleted(song.videoId, LyricsProvider.SPOTIFY)
+                ) restoreRichSyncWordBoundaries(original, spotifyData) else null
+            }
+        }
+    }
+
     private suspend fun getSimpMusicLyrics(
         videoId: String,
         song: SongEntity,
@@ -1736,26 +1796,29 @@ class SharedViewModel(
                 // already-displayed SimpMusic data if the reference fails or differs in any fragment.
                 val repaired =
                     if (data.syncType == "RICH_SYNCED" && dataStoreManager.lyricsProvider.first() == DataStoreManager.SIMPMUSIC) {
-                        withTimeoutOrNull(8_000L) {
-                            val result = lyricsCanvasRepository.getBetterLyrics(artist.orEmpty(), song.title, duration).firstOrNull()
-                            val reference = result?.data
-                            if (result is Resource.Success && reference != null && !reference.isDeleted(videoId, LyricsProvider.BETTER_LYRICS)) {
-                                reconcileSimpMusicRichSync(data, reference)
-                            } else {
-                                null
+                        optionalLyricsReference {
+                            withTimeoutOrNull(3_000L) {
+                                val result = lyricsCanvasRepository.getBetterLyrics(artist.orEmpty(), song.title, duration).firstOrNull()
+                                val reference = result?.data
+                                if (result is Resource.Success && reference != null && !reference.isDeleted(videoId, LyricsProvider.BETTER_LYRICS)) {
+                                    reconcileSimpMusicRichSync(data, reference)
+                                } else {
+                                    null
+                                }
                             }
                         }
                     } else {
                         null
                     }
+                val repairedWithLineLyrics = repaired ?: repairSplitWords(data, song, artist.orEmpty(), duration)
                 val stillShown = nowPlayingScreenData.value.lyricsData?.let { shown ->
                     shown.videoId == videoId && shown.lyricsProvider == LyricsProvider.SIMPMUSIC && shown.lyrics.id == data.id
                 } == true
-                if (stillShown && repaired != null && !data.isDeleted(videoId, LyricsProvider.SIMPMUSIC)) {
-                    updateLyrics(videoId, duration, repaired, false, LyricsProvider.SIMPMUSIC)
+                if (stillShown && repairedWithLineLyrics != null && !data.isDeleted(videoId, LyricsProvider.SIMPMUSIC)) {
+                    updateLyrics(videoId, duration, repairedWithLineLyrics, false, LyricsProvider.SIMPMUSIC)
                 }
                 if (stillShown) {
-                    getSimpMusicTranslatedLyrics(videoId, repaired ?: data)
+                    getSimpMusicTranslatedLyrics(videoId, repairedWithLineLyrics ?: data)
                 }
             } else if (dataStoreManager.spotifyLyrics.first() == TRUE) {
                 getSpotifyLyrics(
@@ -1907,10 +1970,14 @@ class SharedViewModel(
                                 song.videoId,
                             ),
                         )
-                        getAITranslationLyrics(
-                            song.videoId,
-                            data,
-                        )
+                        val repaired = repairSplitWords(data, song, artist, duration)
+                        val stillShown = nowPlayingScreenData.value.lyricsData?.let { shown ->
+                            shown.videoId == song.videoId && shown.lyricsProvider == LyricsProvider.BETTER_LYRICS && shown.lyrics.id == data.id
+                        } == true
+                        if (stillShown && repaired != null && !data.isDeleted(song.videoId, LyricsProvider.BETTER_LYRICS)) {
+                            updateLyrics(song.videoId, duration, repaired, false, LyricsProvider.BETTER_LYRICS)
+                        }
+                        if (stillShown) getAITranslationLyrics(song.videoId, repaired ?: data)
                     }
 
                     else -> {
@@ -2114,10 +2181,12 @@ class SharedViewModel(
     }
 
     fun addListToQueue(listTrack: ArrayList<Track>) {
+        if (!ensureRoomControlAllowed()) return
         viewModelScope.launch {
             // A radio, a mix or an Endless queue has no end to append to, so a single song (the swipe
             // on a song row) goes right after the current one instead.
             val endlessQueue = dataStoreManager.endlessQueue.first() == TRUE
+            if (!ensureRoomControlAllowed()) return@launch
             if (listTrack.size == 1 && mediaPlayerHandler.queueData.value.addToQueueBlock(endlessQueue) != null) {
                 mediaPlayerHandler.playNext(listTrack.first())
                 makeToast(getString(Res.string.play_next))
@@ -2207,6 +2276,14 @@ class SharedViewModel(
 
     // Drives the Mix for you tab: YouTube hands an anonymous session no mixes at all.
     fun getYouTubeLoggedIn() = dataStoreManager.loggedIn
+
+    private val poleAppearance: Flow<String> = dataStoreManager.getString("pole_appearance_style").map { it ?: "POLISHED" }
+    fun getPoleAppearance(): Flow<String> = poleAppearance
+
+    fun setPoleAppearance(style: String) {
+        if (style !in setOf("POLISHED", "MINIMAL", "BOLD", "GLASS", "EXPRESSIVE")) return
+        viewModelScope.launch { dataStoreManager.putString("pole_appearance_style", style) }
+    }
 
     fun getThemeMode() = dataStoreManager.themeMode
 

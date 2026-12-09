@@ -51,6 +51,9 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.mediaservice.handler.ControlState
+import com.maxrave.domain.mediaservice.handler.canRemoveRoomQueueItem
+import com.maxrave.domain.mediaservice.handler.isRoomGuestTrackEvent
+import com.maxrave.domain.mediaservice.handler.isRoomGuestEventAllowed
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.handler.NowPlayingTrackState
 import com.maxrave.domain.mediaservice.handler.PlayerEvent
@@ -1100,11 +1103,18 @@ class JvmMediaPlayerHandlerImpl(
                 // twice as many even steps reads better than half as many.
                 val tickIntervalMs = 50L
                 var sinceLastPositionSaveMs = 0L
+                var sinceLastMacElapsedUpdateMs = 0L
                 while (true) {
                     val intervalMs = if (AppOnScreen.onScreen.value) tickIntervalMs else OFF_SCREEN_TICK_MS
                     delay(intervalMs.milliseconds)
                     _simpleMediaState.value = SimpleMediaState.Progress(smoothedPosition(player.currentPosition))
-                    updateMacOSElapsedTime()
+                    // macOS extrapolates elapsed time from the playback rate. Rebuilding
+                    // its native Now Playing dictionary at the UI's 50 ms tick is unnecessary.
+                    sinceLastMacElapsedUpdateMs += intervalMs
+                    if (sinceLastMacElapsedUpdateMs >= 1_000L) {
+                        sinceLastMacElapsedUpdateMs = 0L
+                        updateMacOSElapsedTime()
+                    }
                     sinceLastPositionSaveMs += intervalMs
                     if (sinceLastPositionSaveMs >= positionPersistIntervalMs) {
                         sinceLastPositionSaveMs = 0
@@ -1160,7 +1170,18 @@ class JvmMediaPlayerHandlerImpl(
         // onIsLoadingChanged(false), it was the value the UI actually settled on.
     }
 
+    @Volatile
+    override var roomGuestControlsRestricted: Boolean = false
+
+    @Volatile
+    override var roomGuestTrackControlsRestricted: Boolean = false
+
+    override var interceptRoomPlayPause: (suspend () -> Boolean)? = null
+
     override suspend fun onPlayerEvent(playerEvent: PlayerEvent) {
+        if (playerEvent == PlayerEvent.PlayPause && interceptRoomPlayPause?.invoke() == true) return
+        if (roomGuestTrackControlsRestricted && isRoomGuestTrackEvent(playerEvent)) return
+        if (roomGuestControlsRestricted && !isRoomGuestEventAllowed(playerEvent)) return
         when (playerEvent) {
             is PlayerEvent.UpdateVolume -> {
                 Logger.w(TAG, "onPlayerEvent: UpdateVolume ${playerEvent.newVolume}")
@@ -1277,6 +1298,7 @@ class JvmMediaPlayerHandlerImpl(
     }
 
     override fun toggleRadio() {
+        if (roomGuestTrackControlsRestricted) return
         coroutineScope.launch {
             val currentSong = nowPlayingState.value.songEntity ?: return@launch
             Logger.d(TAG, "toggleRadio: ${currentSong.title}")
@@ -1290,6 +1312,7 @@ class JvmMediaPlayerHandlerImpl(
                     val data = res.data
                     when (res) {
                         is Resource.Success if (data != null && data.first.isNotEmpty()) -> {
+                            if (roomGuestTrackControlsRestricted) return@collectLatest
                             setQueueData(
                                 QueueData.Data(
                                     listTracks = data.first,
@@ -1338,6 +1361,7 @@ class JvmMediaPlayerHandlerImpl(
     }
 
     override fun resetSongAndQueue() {
+        if (roomGuestTrackControlsRestricted) return
         player.clearMediaItems()
         _queueData.value = QueueData()
     }
@@ -1439,13 +1463,34 @@ class JvmMediaPlayerHandlerImpl(
     }
 
     override fun removeMediaItem(position: Int) {
+        if (!canRemoveRoomQueueItem(roomGuestTrackControlsRestricted, roomGuestControlsRestricted,
+                queueData.value.data.listTracks.map { it.videoId },
+                player.currentMediaItem?.mediaId?.removePrefix(MERGING_DATA_TYPE.VIDEO), position)) return
         // A position handed in from the queue screen can be stale: a radio trims its played history
         // off the front while that screen is open. Check it against the queue as it is now, and
         // apply the removal to the current list rather than to a copy taken before.
         if (position !in queueData.value.data.listTracks.indices) return
         // The queue shows the shuffled order while shuffle is on, the player removes by playlist
         // position; the same translation playMediaItemInMediaSource makes when a row is tapped.
-        player.removeMediaItem(if (player.shuffleModeEnabled) player.getUnshuffledIndex(position) else position)
+        val playerIndex = if (player.shuffleModeEnabled) player.getUnshuffledIndex(position) else position
+        if (roomGuestTrackControlsRestricted) {
+            val selected = queueData.value.data.listTracks.getOrNull(position)?.videoId ?: return
+            val expected = player.getMediaItemAt(playerIndex)?.mediaId ?: return
+            if (expected.removePrefix(MERGING_DATA_TYPE.VIDEO) != selected) return
+            player.removeRoomGuestMediaItem(playerIndex, expected) { removed ->
+                if (removed) {
+                    _queueData.update { current ->
+                        val list = current.data.listTracks.toMutableList()
+                        if (list.getOrNull(position)?.videoId != selected) return@update current
+                        list.removeAt(position)
+                        current.copy(data = current.data.copy(listTracks = list))
+                    }
+                    _currentSongIndex.value = player.currentMediaItemIndex
+                }
+            }
+            return
+        }
+        player.removeMediaItem(playerIndex)
         _queueData.update {
             val list = it.data.listTracks.toMutableList()
             if (position !in list.indices) return@update it
@@ -1464,6 +1509,9 @@ class JvmMediaPlayerHandlerImpl(
         mediaItem: GenericMediaItem,
         playWhenReady: Boolean,
     ) {
+        // Arm paused intent before setMediaItem: the crossfade/mpv adapters
+        // start loading asynchronously and must not capture an old play=true.
+        if (!playWhenReady) player.playWhenReady = false
         player.clearMediaItems()
         player.setMediaItem(mediaItem)
         player.prepare()
@@ -1481,6 +1529,7 @@ class JvmMediaPlayerHandlerImpl(
     }
 
     override fun playMediaItemInMediaSource(index: Int) {
+        if (roomGuestTrackControlsRestricted) return
         val i = if (player.shuffleModeEnabled) player.getUnshuffledIndex(index) else index
         player.seekTo(i, 0)
         player.prepare()
@@ -1522,6 +1571,7 @@ class JvmMediaPlayerHandlerImpl(
     }
 
     override fun shufflePlaylist(firstRowId: Int) {
+        if (roomGuestTrackControlsRestricted) return
         val playlistId = _queueData.value.data.playlistId ?: return
         val firstPlayedTrack = _queueData.value.data.firstPlayedTrack ?: return
         coroutineScope.launch {
@@ -1529,10 +1579,11 @@ class JvmMediaPlayerHandlerImpl(
                 songRepository.insertSong(firstPlayedTrack.toSongEntity()).collect {
                     Logger.w(TAG, "Inserted song: ${firstPlayedTrack.title}")
                 }
-                clearMediaItems()
                 firstPlayedTrack.durationSeconds?.let {
                     songRepository.updateDurationSeconds(it, firstPlayedTrack.videoId)
                 }
+                if (roomGuestTrackControlsRestricted) return@launch
+                clearMediaItems()
                 addMediaItem(firstPlayedTrack.toGenericMediaItem(), playWhenReady = true)
                 val longId = playlistId.replace(LOCAL_PLAYLIST_ID, "").toLong()
                 // The playlist's real rows, one per copy of a song, minus the one already playing.
@@ -2321,6 +2372,7 @@ class JvmMediaPlayerHandlerImpl(
     }
 
     override fun loadPlaylistOrAlbum(index: Int?) {
+        if (roomGuestTrackControlsRestricted) return
         loadJob?.cancel()
         loadJob =
             coroutineScope.launch {
@@ -2333,6 +2385,7 @@ class JvmMediaPlayerHandlerImpl(
     }
 
     override suspend fun playNext(track: Track) {
+        if (roomGuestControlsRestricted || (roomGuestTrackControlsRestricted && player.currentMediaItem == null)) return
         _queueData.update {
             it.copy(
                 queueState = QueueData.StateSource.STATE_INITIALIZING,
@@ -2363,6 +2416,7 @@ class JvmMediaPlayerHandlerImpl(
         if ((player.currentMediaItemIndex + 1 in 0..queueData.value.data.listTracks.size)) {
             if (track.artists.isNullOrEmpty()) {
                 songRepository.getSongInfo(track.videoId).cancellable().lastOrNull().let { songInfo ->
+                    if (roomGuestControlsRestricted || (roomGuestTrackControlsRestricted && player.currentMediaItem == null)) return@let
                     if (songInfo != null) {
                         val withArtist =
                             track.copy(
@@ -2458,6 +2512,7 @@ class JvmMediaPlayerHandlerImpl(
         type: String,
         index: Int?,
     ) {
+        if (roomGuestTrackControlsRestricted) return
         val track =
             when (anyTrack) {
                 is Track -> anyTrack
@@ -2471,10 +2526,13 @@ class JvmMediaPlayerHandlerImpl(
         songRepository.insertSong(track.toSongEntity()).singleOrNull()?.let {
             Logger.d(TAG, "Inserted song: ${track.title}")
         }
-        clearMediaItems()
         track.durationSeconds?.let {
             songRepository.updateDurationSeconds(it, track.videoId)
         }
+        // Identity/metadata work above can suspend while a room is joined. Re-check immediately
+        // before replacing the player; no suspend point lies between this check and the change.
+        if (roomGuestTrackControlsRestricted) return
+        clearMediaItems()
         addMediaItem(track.toGenericMediaItem(), playWhenReady = type != RECOVER_TRACK_QUEUE)
         when (type) {
             SONG_CLICK, VIDEO_CLICK, SHARE -> {
@@ -2865,9 +2923,12 @@ class JvmMediaPlayerHandlerImpl(
         }
         updateNextPreviousTrackAvailability()
         updateMacOSPlaybackState(isPlaying)
+        macOSMediaIntegration?.updateElapsedTime(player.currentPosition / 1000.0, if (isPlaying) 1.0 else 0.0)
     }
 
     override fun onSeeked(positionMs: Long) {
+        // A seek must refresh the system controls immediately, including while paused.
+        macOSMediaIntegration?.updateElapsedTime(positionMs / 1000.0, if (player.isPlaying) 1.0 else 0.0)
         // Paused, the progress ticker is stopped, so nothing else tells the UI the position moved:
         // every seek bar, clock and lyric line would wait for play to catch up (#2480). Unlike the
         // Android twin there is no Discord refresh here: each seek branch already does it.
@@ -3304,7 +3365,7 @@ class JvmMediaPlayerHandlerImpl(
                 album = songEntity.albumName ?: "",
                 durationSeconds = getPlayerDuration() / 1000.0,
                 elapsedTimeSeconds = player.contentPosition / 1000.0,
-                playbackRate = 1.0,
+                playbackRate = if (player.isPlaying) 1.0 else 0.0,
                 artworkUrl = songEntity.thumbnails,
                 queueIndex = player.currentMediaItemIndex,
                 queueCount = queueData.value.data.listTracks.size,

@@ -12,6 +12,7 @@ data class CookieItem(
         val expiresUtc: Long,
         val hostKey: String,
         val path: String,
+        val isHttpOnly: Boolean = false,
     )
     companion object {
         const val NAME = "name"

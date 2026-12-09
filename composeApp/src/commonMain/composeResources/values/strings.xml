@@ -815,6 +815,7 @@
     <string name="remove_from_playlist">Remove from playlist</string>
     <!-- Listen Together -->
     <string name="listen_together">Listen Together</string>
+    <string name="room_host_controls_only">The host controls playback in this room. You can mute locally.</string>
     <string name="lt_tagline">One song, one position, together. Create a room and share the code with friends.</string>
     <string name="lt_not_connected">Not connected</string>
     <string name="lt_connected">Connected</string>
@@ -836,10 +837,18 @@
     <string name="lt_suggestions">Suggested tracks</string>
     <string name="lt_leave_room">Leave room</string>
     <string name="lt_credit_protocol">Listen Together protocol by Metrolist</string>
-    <string name="lt_credit_compatible">Rooms are compatible with Metrolist clients</string>
+    <string name="lt_credit_compatible">Host-only rooms may work with Metrolist; shared control requires PoleMusic.</string>
+    <string name="lt_local_mute_unavailable">Local mute is unavailable while casting.</string>
+    <string name="lt_local_mute">Mute on this device</string>
+    <string name="lt_local_unmute">Unmute on this device</string>
+    <string name="lt_chat">Room chat</string>
+    <string name="lt_chat_hint">Message</string>
+    <string name="lt_chat_send">Send</string>
+    <string name="lt_chat_unavailable">Chat is unavailable on this server.</string>
+    <string name="lt_chat_ephemeral">Temporary messages are visible to compatible devices currently in this room.</string>
     <string name="lt_server">Server</string>
-    <string name="lt_default_server_name" translatable="false">The Meowery</string>
-    <string name="lt_default_server_location" translatable="false">Poland · run by Nyx</string>
+    <string name="lt_default_server_name" translatable="false">PoleMusic server</string>
+    <string name="lt_default_server_location" translatable="false">listen.polemusic.cc.cd</string>
     <string name="lt_custom_server">Custom server</string>
     <string name="lt_custom_server_desc">Enter your own wss:// address</string>
     <string name="lt_save_server">Save server</string>
@@ -871,6 +880,19 @@
     <string name="lt_scan_unreadable">No Listen Together QR code found in that image</string>
     <string name="lt_scan_camera_needed">PoleMusic uses the camera only to scan the room's QR code.</string>
     <string name="lt_scan_camera_blocked">Camera access is turned off for PoleMusic. Turn it on in Settings to scan the code.</string>
+    <string name="windows_youtube_sign_in_hint">On Windows, sign in to music.youtube.com in Firefox, then return here, refresh, and select that Firefox profile. Chrome and Edge profiles are not supported yet. No manual cookie copying is needed.</string>
+    <string name="finish_youtube_sign_in">Finish YouTube sign-in</string>
+    <string name="pole_appearance">App appearance</string>
+    <string name="pole_appearance_polished">Polished and immersive</string>
+    <string name="pole_appearance_minimal">Clean and minimal</string>
+    <string name="pole_appearance_bold">Bold and colorful</string>
+    <string name="pole_appearance_glass">Liquid glass</string>
+    <string name="pole_appearance_expressive">Material 3 expressive</string>
+    <string name="lt_control_mode">Who controls playback?</string>
+    <string name="lt_control_host_only">Host only</string>
+    <string name="lt_control_shared">Shared play/pause and queue</string>
+    <string name="lt_control_shared_experimental">Only the host can choose a song or change its position. Shared playback may not stay in sync on every device yet.</string>
+    <string name="lt_mode_shared_active">Shared play/pause and queue · host controls song and position</string>
     <string name="lt_already_in_room">Leave this room before joining another one</string>
     <string name="share_lyrics">Share lyrics</string>
     <string name="share_lyrics_select_title">Select lines</string>
@@ -1200,4 +1222,42 @@
     <string name="pole_home_title">Find your next favorite</string>
     <string name="pole_home_search">Explore music</string>
     <string name="pole_home_library">Your library</string>
+    <string name="pole_account_title">PoleMusic account</string>
+    <string name="pole_account_description">Sign in with Google to use your PoleMusic account.</string>
+    <string name="pole_account_sign_in">Sign in with Google</string>
+    <string name="pole_account_signing_in">Signing in…</string>
+    <string name="pole_account_signed_in">Signed in</string>
+    <string name="pole_account_connect_description">Connect YouTube to view your playlists. PoleMusic requests read-only access.</string>
+    <string name="pole_account_connect">Connect YouTube playlists</string>
+    <string name="pole_account_connecting">Connecting…</string>
+    <string name="pole_account_connected">YouTube playlists connected</string>
+    <string name="pole_account_view_playlists">View playlists</string>
+    <string name="pole_account_disconnect">Disconnect YouTube playlists</string>
+    <string name="pole_account_disconnect_confirm">Disconnecting may revoke other Google permissions granted to PoleMusic. You may need to sign in again.</string>
+    <string name="pole_account_sign_out">Sign out</string>
+    <string name="pole_account_delete">Delete PoleMusic account</string>
+    <string name="pole_account_delete_confirm">Delete your PoleMusic account and sign out all devices? This does not delete your Google account or YouTube playlists.</string>
+    <string name="pole_account_error_sign_in">Couldn’t sign in. Please try again.</string>
+    <string name="pole_account_error_connect">Couldn’t connect playlists. Choose the same Google account and grant permission. If you authorized a different account, review PoleMusic access in that account’s Google connections.</string>
+    <string name="pole_account_error_expired">YouTube access needs to be renewed. Connect playlists again to continue.</string>
+    <string name="pole_account_error_disconnect">Couldn’t revoke access. You can also remove PoleMusic from your Google account connections.</string>
+    <string name="pole_account_error_sign_out">Signed out on this device, but the server could not revoke the session.</string>
+    <string name="pole_account_error_delete">Account deletion could not be confirmed. Sign in if needed to retry. If you connected YouTube, review your Google account connections.</string>
+    <string name="pole_playlists_title">Your YouTube playlists</string>
+    <string name="pole_playlists_loading">Loading playlists…</string>
+    <string name="pole_playlists_empty">No playlists found.</string>
+    <string name="pole_playlists_error">Couldn’t load playlists. Please try again.</string>
+    <string name="pole_playlists_load_more">Load more</string>
+    <string name="pole_playlists_back">Back to playlists</string>
+    <string name="pole_playlists_unavailable">Unavailable</string>
+    <string name="pole_playlists_count">%1$d videos</string>
+    <string name="pole_playlists_retry">Try again</string>
+    <string name="pole_account_unavailable">Google account sign-in is not available yet.</string>
+    <string name="pole_account_error_delete_revoke">Account deleted. Google access could not be confirmed as revoked. If you previously connected YouTube, remove PoleMusic in your Google account connections.</string>
+    <string name="pole_account_error_provider_clear">Signed out locally, but Google account selection could not be reset.</string>
+    <string name="pole_account_session_memory_only">Sign-in is kept in memory only. You’ll need to sign in again after closing the app.</string>
+    <string name="pole_account_permissions_note">Signing out or closing the app does not necessarily remove Google permissions. Use Google account connections to review or remove PoleMusic access, including after a canceled or failed connection.</string>
+    <string name="pole_account_manage_google_access">Manage Google account connections</string>
+    <string name="pole_account_sign_out_confirm">Signing out does not remove Google permissions. Disconnect YouTube playlists first, or remove PoleMusic from your Google account connections.</string>
+    <string name="lt_control_beta_description">Everyone can play, pause, and edit the queue. Only the host chooses the current song or seeks. Playback waits for everyone, and room chat is available on compatible servers.</string>
 </resources>

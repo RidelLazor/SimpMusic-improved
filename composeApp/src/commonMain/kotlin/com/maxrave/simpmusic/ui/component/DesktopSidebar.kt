@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.theme.poleSurface
+
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -253,8 +255,7 @@ fun DesktopSidebar(
         modifier
             .width(width)
             .fillMaxHeight()
-            .clip(RoundedCornerShape(20.dp))
-            .background(containerColor),
+            .poleSurface(RoundedCornerShape(24.dp), containerColor),
     ) {
         // Off, the controls draw flat and nothing reads the recording.
         if (LocalLiquidGlassEnabled.current) Box(Modifier.matchParentSize().layerBackdrop(backdrop))
