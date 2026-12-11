@@ -10,10 +10,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+internal data class DeviceLinkPrompt(
+    val userCode: String,
+    val verificationUrl: String,
+)
+
 /** UI-safe status contains no ID tokens, access tokens, sessions or account profile details. */
 internal sealed interface PoleAccountStatus {
     data object SignedOut : PoleAccountStatus
     data object SigningIn : PoleAccountStatus
+    data class AwaitingApproval(val prompt: DeviceLinkPrompt) : PoleAccountStatus
     data class SignedIn(val accountId: String, val playlistsConnected: Boolean, val connecting: Boolean = false) : PoleAccountStatus
 }
 
@@ -76,6 +82,73 @@ internal class PoleAccountCoordinator(
         }
     }
 
+    /**
+     * Device-link sign-in: the app gets a code/link, the user approves it on accounts.polemusic.cc.cd,
+     * and we poll until approved. No Google token passes through the app.
+     */
+    suspend fun signInWithDeviceLink(
+        openLink: suspend (DeviceLinkPrompt) -> Unit,
+        sleep: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
+    ): Boolean {
+        val operation = mutex.withLock {
+            check(session == null) { "Sign out before changing accounts" }
+            if (deletingSession != null || pendingConsents.isNotEmpty()) return false
+            generation += 1
+            mutableStatus.value = PoleAccountStatus.SigningIn
+            generation
+        }
+        var issued: PoleSession? = null
+        var accepted = false
+        try {
+            val start = gateway.startDeviceLink()
+            val prompt = DeviceLinkPrompt(start.userCode, start.verificationUrl)
+            mutex.withLock {
+                if (generation != operation || session != null) return false
+                mutableStatus.value = PoleAccountStatus.AwaitingApproval(prompt)
+            }
+            runCatching { openLink(prompt) }
+            var intervalMs = (start.intervalSeconds.coerceAtLeast(1) * 1000L)
+            val maxPolls = ((start.expiresInSeconds.coerceAtLeast(30) * 1000L) / intervalMs).toInt() + 2
+            var polls = 0
+            while (polls < maxPolls) {
+                sleep(intervalMs)
+                polls++
+                if (mutex.withLock { generation != operation || session != null }) return false
+                when (val poll = gateway.pollDeviceLink(start.deviceCode)) {
+                    DeviceLinkPoll.Pending -> Unit
+                    DeviceLinkPoll.SlowDown -> intervalMs = (intervalMs + 2000L).coerceAtMost(15_000L)
+                    DeviceLinkPoll.Expired -> {
+                        mutex.withLock { if (generation == operation && session == null) mutableStatus.value = PoleAccountStatus.SignedOut }
+                        return false
+                    }
+                    is DeviceLinkPoll.Approved -> {
+                        issued = poll.session
+                        accepted = mutex.withLock {
+                            if (generation != operation || session != null) false else {
+                                session = poll.session
+                                playlistAccess = null
+                                mutableStatus.value = PoleAccountStatus.SignedIn(poll.session.accountId, false)
+                                true
+                            }
+                        }
+                        if (accepted) { runCatching { connectPlaylistsFromAccount() } }
+                        return accepted
+                    }
+                }
+            }
+            mutex.withLock { if (generation == operation && session == null) mutableStatus.value = PoleAccountStatus.SignedOut }
+            return false
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) { mutex.withLock { if (generation == operation && session == null) mutableStatus.value = PoleAccountStatus.SignedOut } }
+            throw e
+        } catch (_: Exception) {
+            mutex.withLock { if (generation == operation && session == null) mutableStatus.value = PoleAccountStatus.SignedOut }
+            return false
+        } finally {
+            if (!accepted) issued?.let { stale -> withContext(NonCancellable) { runCatching { gateway.logout(stale) } } }
+        }
+    }
+
     /** Separate user action. Windows may use the nonce for its second browser authorization;
      * Android may ignore it when using AuthorizationClient. Google identity is verified by
      * the account service before the token can be handed to the playlist reader. */
@@ -91,9 +164,14 @@ internal class PoleAccountCoordinator(
             Triple(operation, current, completion)
         }
         try {
-            val nonce = gateway.challenge()
-            val token = getAccessToken(nonce)
-            val access = gateway.bindYouTubeAccess(start.second, token)
+            // Prefer the YouTube token linked on the account server (no extra native consent).
+            val access = try {
+                gateway.youtubeAccessToken(start.second)
+            } catch (_: Exception) {
+                val nonce = gateway.challenge()
+                val token = getAccessToken(nonce)
+                gateway.bindYouTubeAccess(start.second, token)
+            }
             return mutex.withLock {
                 if (generation != start.first || session !== start.second) false else {
                     require(access.accountId == start.second.accountId)
@@ -190,6 +268,41 @@ internal class PoleAccountCoordinator(
             session = null
             playlistAccess = null
             mutableStatus.value = PoleAccountStatus.SignedOut
+        }
+    }
+
+    /** Best-effort: connect YouTube playlists using the token stored on the account server. */
+    suspend fun connectPlaylistsFromAccount(): Boolean {
+        val start = mutex.withLock {
+            val current = session ?: return false
+            if (deletingSession != null) return false
+            generation += 1
+            val operation = generation
+            mutableStatus.value = PoleAccountStatus.SignedIn(current.accountId, playlistAccess != null, true)
+            val completion = CompletableDeferred<Unit>()
+            pendingConsents.add(completion)
+            Triple(operation, current, completion)
+        }
+        try {
+            val access = gateway.youtubeAccessToken(start.second)
+            return mutex.withLock {
+                if (generation != start.first || session !== start.second) false else {
+                    require(access.accountId == start.second.accountId)
+                    playlistAccess = access
+                    mutableStatus.value = PoleAccountStatus.SignedIn(start.second.accountId, true)
+                    true
+                }
+            }
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) { mutex.withLock { restoreStatus(start.first, start.second) } }
+            throw e
+        } catch (_: Exception) {
+            mutex.withLock { restoreStatus(start.first, start.second) }
+            return false
+        } finally {
+            withContext(NonCancellable) {
+                mutex.withLock { pendingConsents.remove(start.third); start.third.complete(Unit) }
+            }
         }
     }
 

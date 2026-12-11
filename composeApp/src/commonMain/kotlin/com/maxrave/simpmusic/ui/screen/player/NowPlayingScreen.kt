@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -887,6 +888,7 @@ fun NowPlayingScreenContent(
         )
     }
 
+    val uriHandler = LocalUriHandler.current
     if (showCommentsSheet) {
         val videoId = commentsVideoId
         if (videoId == null) {
@@ -907,7 +909,7 @@ fun NowPlayingScreenContent(
                 onLogIn = {
                     showCommentsSheet = false
                     onDismiss()
-                    navController.navigate(LoginDestination)
+                    runCatching { uriHandler.openUri("https://accounts.polemusic.cc.cd") }
                 },
                 onDismiss = { showCommentsSheet = false },
                 initialDraft = commentDraft,

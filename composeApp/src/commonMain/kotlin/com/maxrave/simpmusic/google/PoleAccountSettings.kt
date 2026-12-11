@@ -14,13 +14,13 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal class PoleAccountEntry(val enabled: Boolean, val open: () -> Unit)
+internal class PoleAccountEntry(val enabled: Boolean, val status: PoleAccountStatus, val open: () -> Unit)
 
 /** Invoke at screen level, not inside a lazy row, so scrolling cannot destroy an active consent flow. */
 @Composable
 internal fun rememberPoleAccountSettings(): PoleAccountEntry {
     val runtime = PoleAccountRuntime.configured
-    if (runtime == null) return remember { PoleAccountEntry(false) {} }
+    if (runtime == null) return remember { PoleAccountEntry(false, PoleAccountStatus.SignedOut) {} }
     val platform = rememberPoleGooglePlatform(runtime.revoker)
     val actions = remember(runtime, platform) { platform?.let { PoleAccountActions(runtime.coordinator, it) } }
     val controller = remember(runtime) { PolePlaylistController(runtime.coordinator) }
@@ -111,5 +111,5 @@ internal fun rememberPoleAccountSettings(): PoleAccountEntry {
             },
         )
     }
-    return PoleAccountEntry(actions != null) { if (actions != null) accountOpen = true }
+    return PoleAccountEntry(actions != null, status) { if (actions != null) accountOpen = true }
 }

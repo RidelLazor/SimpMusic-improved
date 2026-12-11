@@ -1223,8 +1223,11 @@
     <string name="pole_home_search">Explore music</string>
     <string name="pole_home_library">Your library</string>
     <string name="pole_account_title">PoleMusic account</string>
-    <string name="pole_account_description">Sign in with Google to use your PoleMusic account.</string>
-    <string name="pole_account_sign_in">Sign in with Google</string>
+    <string name="pole_account_description">Connect your PoleMusic account from the web. A link and code will open so you can sign in securely.</string>
+    <string name="pole_account_sign_in">Sign in</string>
+    <string name="pole_account_approval_title">Finish sign-in in your browser</string>
+    <string name="pole_account_approval_description">Open this link and approve the code. This app will connect automatically.</string>
+    <string name="pole_account_open_link">Open sign-in link</string>
     <string name="pole_account_signing_in">Signing in…</string>
     <string name="pole_account_signed_in">Signed in</string>
     <string name="pole_account_connect_description">Connect YouTube to view your playlists. PoleMusic requests read-only access.</string>

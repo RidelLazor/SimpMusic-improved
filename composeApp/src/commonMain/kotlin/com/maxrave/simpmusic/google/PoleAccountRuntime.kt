@@ -9,7 +9,7 @@ import io.ktor.client.engine.cio.CIO
  * Never derive it from a deep link, account profile, remote API response, or arbitrary input.
  */
 internal object PoleAccountConfiguration {
-    const val SERVICE_ORIGIN: String = "https://account.polemusic.cc.cd"
+    const val SERVICE_ORIGIN: String = "https://accounts.polemusic.cc.cd"
 }
 
 /** Application-process state, intentionally memory only; no Activity is retained here. */

@@ -10,6 +10,7 @@ import com.maxrave.domain.repository.ListenTogetherRepository
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.simpmusic.utils.ROOM_CODE_LENGTH
 import com.maxrave.simpmusic.utils.RoomFormProblem
+import com.maxrave.simpmusic.google.PoleTrialMode
 import com.maxrave.simpmusic.utils.awaitConnected
 import com.maxrave.simpmusic.utils.roomCodeFromText
 import com.maxrave.simpmusic.utils.roomFormProblems
@@ -53,6 +54,21 @@ class ListenTogetherViewModel(
         viewModelScope.launch {
             dataStore.getString(ListenTogetherPrefs.AUTO_APPROVE_SUGGESTIONS).collect {
                 repository.autoApproveSuggestions = it == ListenTogetherPrefs.TRUE
+            }
+        }
+
+        if (PoleTrialMode.enabled) {
+            viewModelScope.launch {
+                var limited = false
+                repository.room.collect { room ->
+                    if (room.inRoom && !limited) {
+                        limited = true
+                        kotlinx.coroutines.delay(PoleTrialMode.listenTogetherLimitMs)
+                        repository.disconnect()
+                    } else if (!room.inRoom) {
+                        limited = false
+                    }
+                }
             }
         }
     }

@@ -168,6 +168,7 @@ import com.maxrave.simpmusic.viewModel.SettingAlertState
 import com.maxrave.simpmusic.viewModel.SettingBasicAlertState
 import com.maxrave.simpmusic.viewModel.SettingsViewModel
 import com.maxrave.simpmusic.google.rememberPoleAccountSettings
+import com.maxrave.simpmusic.google.PoleTrialMode
 import simpmusic.composeapp.generated.resources.pole_account_title
 import simpmusic.composeapp.generated.resources.pole_account_description
 import simpmusic.composeapp.generated.resources.pole_account_unavailable
@@ -707,7 +708,6 @@ fun SettingScreen(
         }
     }
     var showAiModelPicker by rememberSaveable { mutableStateOf(false) }
-    var showYouTubeAccountDialog by rememberSaveable { mutableStateOf(false) }
     var showThirdPartyLibraries by rememberSaveable {
         mutableStateOf(false)
     }
@@ -1162,17 +1162,9 @@ fun SettingScreen(
                 SettingGroup(title = stringResource(Res.string.content)) {
                     SettingItem(
                         title = stringResource(Res.string.pole_account_title),
-                        subtitle = stringResource(if (poleAccountEntry.enabled) Res.string.pole_account_description else Res.string.pole_account_unavailable),
-                        isEnable = poleAccountEntry.enabled,
-                        onClick = poleAccountEntry.open,
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.youtube_account),
-                        subtitle = stringResource(Res.string.manage_your_youtube_accounts),
-                        onClick = {
-                            viewModel.getAllGoogleAccount()
-                            showYouTubeAccountDialog = true
-                        },
+                        subtitle = if (PoleTrialMode.enabled) "Accounts are not available in the trial version." else stringResource(if (poleAccountEntry.enabled) Res.string.pole_account_description else Res.string.pole_account_unavailable),
+                        isEnable = poleAccountEntry.enabled && !PoleTrialMode.enabled,
+                        onClick = if (PoleTrialMode.enabled) ({}) else poleAccountEntry.open,
                     )
                     SettingItem(
                         title = stringResource(Res.string.language),
@@ -3132,161 +3124,6 @@ fun SettingScreen(
                 }
             },
         )
-    }
-    if (showYouTubeAccountDialog) {
-        BasicAlertDialog(
-            onDismissRequest = { showYouTubeAccountDialog = false },
-            modifier = Modifier.wrapContentSize(),
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = AlertDialogDefaults.TonalElevation,
-                shadowElevation = 1.dp,
-            ) {
-                val googleAccounts by viewModel.googleAccounts.collectAsStateWithLifecycle(
-                    minActiveState = Lifecycle.State.RESUMED,
-                )
-                LazyColumn(modifier = Modifier.padding(8.dp)) {
-                    item {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp),
-                        ) {
-                            IconButton(
-                                onClick = { showYouTubeAccountDialog = false },
-                                colors =
-                                    IconButtonDefaults.iconButtonColors().copy(
-                                        contentColor = MaterialTheme.colorScheme.onSurface,
-                                    ),
-                                modifier =
-                                    Modifier
-                                        .align(Alignment.CenterStart)
-                                        .fillMaxHeight(),
-                            ) {
-                                Icon(SimpIcons.Close, null, tint = MaterialTheme.colorScheme.onSurface)
-                            }
-                            Text(
-                                stringResource(Res.string.youtube_account),
-                                style = typo().titleMedium,
-                                modifier =
-                                    Modifier
-                                        .align(Alignment.Center)
-                                        .wrapContentHeight(align = Alignment.CenterVertically)
-                                        .wrapContentWidth(),
-                            )
-                        }
-                    }
-                    if (googleAccounts is LocalResource.Success) {
-                        val data = googleAccounts.data
-                        if (data.isNullOrEmpty()) {
-                            item {
-                                Text(
-                                    stringResource(Res.string.no_account),
-                                    style = typo().bodyMedium,
-                                    textAlign = TextAlign.Center,
-                                    modifier =
-                                        Modifier
-                                            .padding(12.dp)
-                                            .fillMaxWidth(),
-                                )
-                            }
-                        } else {
-                            items(data) {
-                                Row(
-                                    modifier =
-                                        Modifier
-                                            .padding(vertical = 8.dp)
-                                            .clickable {
-                                                viewModel.setUsedAccount(it)
-                                            },
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Spacer(Modifier.width(24.dp))
-                                    AsyncImage(
-                                        model =
-                                            ImageRequest
-                                                .Builder(LocalPlatformContext.current)
-                                                .data(it.thumbnailUrl)
-                                                .crossfade(550)
-                                                .build(),
-                                        placeholder = rememberVectorPainter(SimpIcons.PeopleAlt),
-                                        error = rememberVectorPainter(SimpIcons.PeopleAlt),
-                                        contentDescription = it.name,
-                                        modifier =
-                                            Modifier
-                                                .size(48.dp)
-                                                .clip(CircleShape),
-                                    )
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(it.name, style = typo().labelMedium, color = MaterialTheme.colorScheme.onBackground)
-                                        Text(it.email, style = typo().bodySmall)
-                                    }
-                                    Spacer(Modifier.width(12.dp))
-                                    AnimatedVisibility(it.isUsed) {
-                                        Text(
-                                            stringResource(Res.string.signed_in),
-                                            style = typo().bodySmall,
-                                            maxLines = 2,
-                                            textAlign = TextAlign.Center,
-                                            modifier = Modifier.widthIn(0.dp, 64.dp),
-                                        )
-                                    }
-                                    Spacer(Modifier.width(24.dp))
-                                }
-                            }
-                        }
-                    } else {
-                        item {
-                            CenterLoadingBox(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(80.dp),
-                            )
-                        }
-                    }
-                    item {
-                        Column {
-                            ActionButton(
-                                icon = SimpIcons.PeopleAlt,
-                                text = Res.string.guest,
-                            ) {
-                                viewModel.setUsedAccount(null)
-                                showYouTubeAccountDialog = false
-                            }
-                            ActionButton(
-                                icon = SimpIcons.Close,
-                                text = Res.string.log_out,
-                            ) {
-                                viewModel.setBasicAlertData(
-                                    SettingBasicAlertState(
-                                        title = runBlocking { getString(Res.string.warning) },
-                                        message = runBlocking { getString(Res.string.log_out_warning) },
-                                        confirm =
-                                            runBlocking { getString(Res.string.log_out) } to {
-                                                viewModel.logOutAllYouTube()
-                                                showYouTubeAccountDialog = false
-                                            },
-                                        dismiss = runBlocking { getString(Res.string.cancel) },
-                                    ),
-                                )
-                            }
-                            ActionButton(
-                                icon = SimpIcons.PlaylistAdd,
-                                text = Res.string.add_an_account,
-                            ) {
-                                showYouTubeAccountDialog = false
-                                navController.navigate(LoginDestination)
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
     if (showAiModelPicker) {
         val aiModels by viewModel.aiModels.collectAsStateWithLifecycle()

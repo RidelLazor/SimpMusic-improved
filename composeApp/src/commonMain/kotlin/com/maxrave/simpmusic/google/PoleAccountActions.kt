@@ -6,6 +6,7 @@ internal interface PoleGooglePlatform {
     suspend fun playlistAccessToken(nonce: String): String
     suspend fun revokeAccess(token: String)
     suspend fun clearSignInState()
+    suspend fun openLink(url: String): Boolean = false
 }
 
 /** Connects the account coordinator to platform Google flows; no UI or persistence here. */
@@ -13,7 +14,7 @@ internal class PoleAccountActions(
     val coordinator: PoleAccountCoordinator,
     private val platform: PoleGooglePlatform,
 ) {
-    suspend fun signIn(): Boolean = coordinator.signIn(platform::identityToken)
+    suspend fun signIn(): Boolean = coordinator.signInWithDeviceLink(openLink = { prompt -> platform.openLink(prompt.verificationUrl) })
     suspend fun connectPlaylists(): Boolean = coordinator.connectPlaylists(platform::playlistAccessToken)
     suspend fun disconnectPlaylists(): Boolean = coordinator.disconnectPlaylists(platform::revokeAccess)
     /** Returns separate server/Google-provider outcomes; local state is cleared first. */

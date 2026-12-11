@@ -67,6 +67,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import com.maxrave.simpmusic.google.PoleAccountEntry
+import com.maxrave.simpmusic.google.PoleAccountStatus
+import com.maxrave.simpmusic.google.rememberPoleAccountSettings
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -176,7 +179,6 @@ import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPla
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PodcastDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
-import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalPoleAppearance
@@ -236,12 +238,17 @@ import simpmusic.composeapp.generated.resources.good_evening
 import simpmusic.composeapp.generated.resources.good_morning
 import simpmusic.composeapp.generated.resources.good_night
 import simpmusic.composeapp.generated.resources.guest
+import simpmusic.composeapp.generated.resources.pole_account_sign_in
+import simpmusic.composeapp.generated.resources.pole_account_signed_in
+import simpmusic.composeapp.generated.resources.pole_account_title
 import simpmusic.composeapp.generated.resources.let_s_pick_a_playlist_for_you
 import simpmusic.composeapp.generated.resources.let_s_start_with_a_radio
-import simpmusic.composeapp.generated.resources.log_in_to_YouTube
 import simpmusic.composeapp.generated.resources.log_in_warning
 import simpmusic.composeapp.generated.resources.mood
 import simpmusic.composeapp.generated.resources.notification
+import simpmusic.composeapp.generated.resources.pole_account_sign_in
+import simpmusic.composeapp.generated.resources.pole_account_signed_in
+import simpmusic.composeapp.generated.resources.pole_account_title
 import simpmusic.composeapp.generated.resources.party
 import simpmusic.composeapp.generated.resources.play_all
 import simpmusic.composeapp.generated.resources.quick_picks
@@ -296,6 +303,7 @@ fun HomeScreen(
     val scrollState = rememberLazyListState()
     val isScrollingUp by scrollState.isScrollingUp()
     val accountInfo by viewModel.accountInfo.collectAsStateWithLifecycle()
+    val poleAccountEntry = rememberPoleAccountSettings()
     val homeData by viewModel.homeItemList.collectAsStateWithLifecycle()
     // Any shelf YouTube heads with the listener's own avatar over its title (Listen again is one of
     // several). Home's header already shows the avatar, so those shelves drop it and keep their name
@@ -839,7 +847,7 @@ fun HomeScreen(
                     }
                     Box(Modifier.padding(start = 4.dp)) { createActions() }
                     Box(Modifier.padding(start = 4.dp)) {
-                        HomeAccountButton(accountName = accountInfo?.first, thumbnailUrl = accountInfo?.second, navController = navController)
+                        HomeAccountButton(accountName = accountInfo?.first, thumbnailUrl = accountInfo?.second, navController = navController, poleAccountEntry = poleAccountEntry)
                     }
                 }
                 // Filters live below the toolbar and can use the whole width on narrow phones.
@@ -1007,11 +1015,17 @@ private fun HomeAccountButton(
     accountName: String?,
     thumbnailUrl: String?,
     navController: NavController,
+    poleAccountEntry: PoleAccountEntry,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    // Sign-out blanks the stored account name, so a blank name is the signed-out state.
-    val signedIn = !accountName.isNullOrBlank()
-    val displayName = if (signedIn) accountName.orEmpty() else stringResource(Res.string.guest)
+    val poleSignedIn = poleAccountEntry.status is PoleAccountStatus.SignedIn
+    // Prefer the YouTube/profile name when present; otherwise show PoleMusic account state.
+    val signedIn = !accountName.isNullOrBlank() || poleSignedIn
+    val displayName = when {
+        !accountName.isNullOrBlank() -> accountName
+        poleSignedIn -> stringResource(Res.string.pole_account_title)
+        else -> stringResource(Res.string.guest)
+    }
     val hour = remember { now().time.hour }
     val greeting =
         stringResource(
@@ -1056,7 +1070,10 @@ private fun HomeAccountButton(
                 )
                 Column {
                     Text(text = displayName, style = typo().titleSmall, maxLines = 1)
-                    Text(text = greeting, style = typo().bodySmall)
+                    Text(
+                        text = if (poleSignedIn) stringResource(Res.string.pole_account_signed_in) else greeting,
+                        style = typo().bodySmall,
+                    )
                 }
             }
             DropdownMenuItem(
@@ -1067,18 +1084,21 @@ private fun HomeAccountButton(
                     navController.navigate(NotificationDestination)
                 },
             )
-            if (!signedIn) {
+            if (poleAccountEntry.enabled) {
                 Button(
                     onClick = {
                         menuOpen = false
-                        navController.navigate(LoginDestination)
+                        poleAccountEntry.open()
                     },
                     modifier =
                         Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 4.dp),
                 ) {
-                    Text(stringResource(Res.string.log_in_to_YouTube), color = LocalContentColor.current)
+                    Text(
+                        stringResource(if (poleSignedIn) Res.string.pole_account_title else Res.string.pole_account_sign_in),
+                        color = LocalContentColor.current,
+                    )
                 }
             }
         }

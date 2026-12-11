@@ -39,6 +39,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,6 +73,8 @@ import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.expect.Orientation
 import com.maxrave.simpmusic.expect.currentOrientation
 import com.maxrave.simpmusic.expect.openUrl
+import com.maxrave.simpmusic.google.PoleUpdateChecker
+import com.maxrave.simpmusic.google.PoleUpdateInfo
 import com.maxrave.simpmusic.expect.ui.LocalAppWindowHeight
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.LocalAppBackdrop
@@ -125,6 +128,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -170,6 +174,10 @@ fun App(
     val sleepTimerState by viewModel.sleepTimerState.collectAsStateWithLifecycle()
     val nowPlayingData by viewModel.nowPlayingState.collectAsStateWithLifecycle()
     val updateData by viewModel.updateResponse.collectAsStateWithLifecycle()
+    val poleDataStore: DataStoreManager = koinInject()
+    val poleScope = rememberCoroutineScope()
+    var poleUpdate by remember { mutableStateOf<PoleUpdateInfo?>(null) }
+    var showPoleUpdateDialog by remember { mutableStateOf(false) }
     val intent by viewModel.intent.collectAsStateWithLifecycle()
     val showNotificationPermissionDialog by viewModel.showNotificationPermissionDialog.collectAsStateWithLifecycle()
 
@@ -476,6 +484,15 @@ fun App(
                     }
                 }
             }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val info = runCatching { PoleUpdateChecker.fetch() }.getOrNull()
+        val seen = runCatching { poleDataStore.getString("polemusic_seen_update_version").first() }.getOrNull()
+        if (info != null && info.version.isNotBlank() && info.version != seen) {
+            poleUpdate = info
+            showPoleUpdateDialog = true
         }
     }
 
@@ -922,6 +939,33 @@ fun App(
                     )
                 }
 
+                if (showPoleUpdateDialog) {
+                    val info = poleUpdate
+                    if (info != null) {
+                        AlertDialog(
+                            onDismissRequest = {
+                                showPoleUpdateDialog = false
+                                poleScope.launch { runCatching { poleDataStore.putString("polemusic_seen_update_version", info.version) } }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    showPoleUpdateDialog = false
+                                    poleScope.launch { runCatching { poleDataStore.putString("polemusic_seen_update_version", info.version) } }
+                                    openUrl(info.downloadUrl)
+                                }) { Text(stringResource(Res.string.download), style = typo().bodySmall) }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = {
+                                    showPoleUpdateDialog = false
+                                    poleScope.launch { runCatching { poleDataStore.putString("polemusic_seen_update_version", info.version) } }
+                                }) { Text(stringResource(Res.string.cancel), style = typo().bodySmall) }
+                            },
+                            title = { Text(info.title, style = typo().labelSmall) },
+                            text = { Text(info.notes, style = typo().bodySmall) },
+                        )
+                    }
+                }
+
                 if (shouldShowUpdateDialog) {
                     val response = updateData ?: return@Scaffold
                     AlertDialog(
@@ -939,7 +983,7 @@ fun App(
                                 onClick = {
                                     shouldShowUpdateDialog = false
                                     viewModel.showedUpdateDialog = false
-                                    openUrl("https://simpmusic.org/download")
+                                    openUrl("https://polemusic.cc.cd/#download")
                                 },
                             ) {
                                 Text(

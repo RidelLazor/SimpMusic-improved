@@ -82,7 +82,17 @@ internal actual fun rememberPoleGooglePlatform(revoker: GoogleTokenRevoker): Pol
                     }
                 }
             }
-            GoogleAndroidPlatform(host, resolve, revoker)
+            object : PoleGooglePlatform {
+                private val inner = GoogleAndroidPlatform(host, resolve, revoker)
+                override suspend fun identityToken(nonce: String): String = inner.identityToken(nonce)
+                override suspend fun playlistAccessToken(nonce: String): String = inner.playlistAccessToken(nonce)
+                override suspend fun revokeAccess(token: String) = inner.revokeAccess(token)
+                override suspend fun clearSignInState() = inner.clearSignInState()
+                override suspend fun openLink(url: String): Boolean = runCatching {
+                    host.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    true
+                }.getOrDefault(false)
+            }
         }
     }
 }
