@@ -1,5 +1,8 @@
-﻿package com.maxrave.simpmusic.google
+package com.maxrave.simpmusic.google
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,12 +14,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
@@ -41,10 +44,49 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.maxrave.simpmusic.ui.theme.typo
+import com.maxrave.simpmusic.ui.component.ActionButton
+import com.maxrave.simpmusic.ui.icon.LibraryMusic
+import com.maxrave.simpmusic.ui.icon.Close
+import com.maxrave.simpmusic.ui.icon.Delete
+import com.maxrave.simpmusic.ui.icon.OpenInNew
+import com.maxrave.simpmusic.ui.icon.Logout
+import com.maxrave.simpmusic.ui.icon.PeopleAlt
+import com.maxrave.simpmusic.ui.icon.PlaylistAdd
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
-import simpmusic.composeapp.generated.resources.*
+import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.cancel
+import simpmusic.composeapp.generated.resources.pole_account_approval_description
+import simpmusic.composeapp.generated.resources.pole_account_approval_title
+import simpmusic.composeapp.generated.resources.pole_account_connect
+import simpmusic.composeapp.generated.resources.pole_account_connect_description
+import simpmusic.composeapp.generated.resources.pole_account_connected
+import simpmusic.composeapp.generated.resources.pole_account_connecting
+import simpmusic.composeapp.generated.resources.pole_account_delete
+import simpmusic.composeapp.generated.resources.pole_account_delete_confirm
+import simpmusic.composeapp.generated.resources.pole_account_description
+import simpmusic.composeapp.generated.resources.pole_account_disconnect
+import simpmusic.composeapp.generated.resources.pole_account_disconnect_confirm
+import simpmusic.composeapp.generated.resources.pole_account_error_connect
+import simpmusic.composeapp.generated.resources.pole_account_error_delete
+import simpmusic.composeapp.generated.resources.pole_account_error_delete_revoke
+import simpmusic.composeapp.generated.resources.pole_account_error_disconnect
+import simpmusic.composeapp.generated.resources.pole_account_error_expired
+import simpmusic.composeapp.generated.resources.pole_account_error_provider_clear
+import simpmusic.composeapp.generated.resources.pole_account_error_sign_in
+import simpmusic.composeapp.generated.resources.pole_account_error_sign_out
+import simpmusic.composeapp.generated.resources.pole_account_manage_google_access
+import simpmusic.composeapp.generated.resources.pole_account_open_link
+import simpmusic.composeapp.generated.resources.pole_account_permissions_note
+import simpmusic.composeapp.generated.resources.pole_account_session_memory_only
+import simpmusic.composeapp.generated.resources.pole_account_sign_in
+import simpmusic.composeapp.generated.resources.pole_account_sign_out
+import simpmusic.composeapp.generated.resources.pole_account_sign_out_confirm
+import simpmusic.composeapp.generated.resources.pole_account_signed_in
+import simpmusic.composeapp.generated.resources.pole_account_signing_in
+import simpmusic.composeapp.generated.resources.pole_account_title
+import simpmusic.composeapp.generated.resources.pole_account_view_playlists
 
 internal enum class PoleAccountUiError { SIGN_IN, CONNECT, EXPIRED, DISCONNECT, SIGN_OUT, DELETE, DELETE_REVOKE, PROVIDER_CLEAR }
 
@@ -67,6 +109,13 @@ internal fun PoleAccountDialog(
     var confirmingDisconnect by rememberSaveable { mutableStateOf(false) }
     var confirmingSignOut by rememberSaveable { mutableStateOf(false) }
 
+    val showGoogleAccessLink =
+        status is PoleAccountStatus.SignedIn ||
+            error == PoleAccountUiError.CONNECT ||
+            error == PoleAccountUiError.DELETE_REVOKE ||
+            error == PoleAccountUiError.DISCONNECT ||
+            error == PoleAccountUiError.DELETE
+
     BasicAlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.wrapContentSize(),
@@ -78,67 +127,215 @@ internal fun PoleAccountDialog(
             tonalElevation = AlertDialogDefaults.TonalElevation,
             shadowElevation = 1.dp,
         ) {
-            Column(modifier = Modifier.padding(8.dp)) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                ) {
-                    TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterStart)) { Text("Close") }
-                    Text(
-                        stringResource(Res.string.pole_account_title),
-                        style = typo().titleMedium,
-                        modifier = Modifier.align(Alignment.Center).wrapContentHeight(align = Alignment.CenterVertically).wrapContentWidth(),
-                    )
+            LazyColumn(modifier = Modifier.padding(8.dp)) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                    ) {
+                        IconButton(
+                            onClick = onDismiss,
+                            colors = IconButtonDefaults.iconButtonColors().copy(
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .fillMaxHeight(),
+                        ) {
+                            Icon(SimpIcons.Close, null, tint = MaterialTheme.colorScheme.onSurface)
+                        }
+                        Text(
+                            stringResource(Res.string.pole_account_title),
+                            style = typo().titleMedium,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .wrapContentHeight(align = Alignment.CenterVertically)
+                                .wrapContentWidth(),
+                        )
+                    }
                 }
 
-                Column(
-                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    when (status) {
-                        PoleAccountStatus.SignedOut -> {
-                            Text(stringResource(Res.string.pole_account_description), style = typo().bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            ActionRow(text = stringResource(Res.string.pole_account_sign_in), enabled = !busy, onClick = onSignIn)
-                        }
-                        PoleAccountStatus.SigningIn -> {
-                            Text(stringResource(Res.string.pole_account_signing_in), style = typo().bodyMedium)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator(modifier = Modifier.size(28.dp)) }
-                        }
-                        is PoleAccountStatus.AwaitingApproval -> {
-                            Text(stringResource(Res.string.pole_account_approval_title), style = typo().titleSmall)
-                            Text(stringResource(Res.string.pole_account_approval_description), style = typo().bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                when (status) {
+                    PoleAccountStatus.SignedOut -> {
+                        item {
                             Text(
-                                status.prompt.userCode,
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontFamily = FontFamily.Monospace,
-                                modifier = Modifier.fillMaxWidth(),
+                                text = stringResource(Res.string.pole_account_description),
+                                style = typo().bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                                    .fillMaxWidth(),
                             )
-                            ActionRow(text = stringResource(Res.string.pole_account_open_link), enabled = true, onClick = { runCatching { uriHandler.openUri(status.prompt.verificationUrl) } })
-                            Text(status.prompt.verificationUrl, style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator(modifier = Modifier.size(28.dp)) }
-                        }
-                        is PoleAccountStatus.SignedIn -> {
-                            Text(stringResource(Res.string.pole_account_signed_in), style = typo().bodyMedium)
-                            if (status.connecting) {
-                                Text(stringResource(Res.string.pole_account_connecting), style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator(modifier = Modifier.size(28.dp)) }
-                            } else if (status.playlistsConnected) {
-                                Text(stringResource(Res.string.pole_account_connected), style = typo().bodySmall, color = MaterialTheme.colorScheme.primary)
-                                ActionRow(text = stringResource(Res.string.pole_account_view_playlists), enabled = !busy, onClick = onViewPlaylists)
-                                ActionRow(text = stringResource(Res.string.pole_account_disconnect), enabled = !busy, onClick = { confirmingDisconnect = true })
-                            } else {
-                                Text(stringResource(Res.string.pole_account_connect_description), style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                ActionRow(text = stringResource(Res.string.pole_account_connect), enabled = !busy, onClick = onConnect)
-                            }
-                            ActionRow(text = stringResource(Res.string.pole_account_sign_out), enabled = !busy, onClick = { confirmingSignOut = true })
-                            ActionRow(text = stringResource(Res.string.pole_account_delete), enabled = !busy, onClick = { confirmingDelete = true }, danger = true)
                         }
                     }
 
-                    if (busy && status != PoleAccountStatus.SigningIn && (status !is PoleAccountStatus.SignedIn || !status.connecting)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator(modifier = Modifier.size(24.dp)) }
+                    PoleAccountStatus.SigningIn -> {
+                        item {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.pole_account_signing_in),
+                                    style = typo().bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                )
+                                CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                            }
+                        }
                     }
-                    if (error != null) {
+
+                    is PoleAccountStatus.AwaitingApproval -> {
+                        item {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.pole_account_approval_title),
+                                    style = typo().titleSmall,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Text(
+                                    text = stringResource(Res.string.pole_account_approval_description),
+                                    style = typo().bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Surface(
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(
+                                        text = status.prompt.userCode,
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        fontFamily = FontFamily.Monospace,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                                Text(
+                                    text = status.prompt.verificationUrl,
+                                    style = typo().bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                )
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                            }
+                        }
+                    }
+
+                    is PoleAccountStatus.SignedIn -> {
+                        item {
+                            Row(
+                                modifier = Modifier
+                                    .padding(vertical = 8.dp)
+                                    .fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Spacer(Modifier.width(24.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = SimpIcons.PeopleAlt,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(Res.string.pole_account_title),
+                                        style = typo().labelMedium,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                    )
+                                    Text(
+                                        text = if (status.playlistsConnected) {
+                                            stringResource(Res.string.pole_account_connected)
+                                        } else {
+                                            stringResource(Res.string.pole_account_signed_in)
+                                        },
+                                        style = typo().bodySmall,
+                                        color = if (status.playlistsConnected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                AnimatedVisibility(true) {
+                                    Text(
+                                        stringResource(Res.string.pole_account_signed_in),
+                                        style = typo().bodySmall,
+                                        maxLines = 2,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.widthIn(0.dp, 72.dp),
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                                Spacer(Modifier.width(24.dp))
+                            }
+                        }
+                    }
+                }
+
+                if (status is PoleAccountStatus.SignedIn && status.connecting) {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = stringResource(Res.string.pole_account_connecting),
+                                style = typo().bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                if (busy &&
+                    status != PoleAccountStatus.SigningIn &&
+                    (status !is PoleAccountStatus.AwaitingApproval) &&
+                    !(status is PoleAccountStatus.SignedIn && status.connecting)
+                ) {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        }
+                    }
+                }
+
+                if (error != null) {
+                    item {
                         val message = when (error) {
                             PoleAccountUiError.SIGN_IN -> Res.string.pole_account_error_sign_in
                             PoleAccountUiError.CONNECT -> Res.string.pole_account_error_connect
@@ -149,14 +346,109 @@ internal fun PoleAccountDialog(
                             PoleAccountUiError.DELETE_REVOKE -> Res.string.pole_account_error_delete_revoke
                             PoleAccountUiError.PROVIDER_CLEAR -> Res.string.pole_account_error_provider_clear
                         }
-                        Text(stringResource(message), color = MaterialTheme.colorScheme.error, style = typo().bodySmall)
+                        Text(
+                            text = stringResource(message),
+                            color = MaterialTheme.colorScheme.error,
+                            style = typo().bodySmall,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                        )
                     }
+                }
 
-                    Spacer(Modifier.height(4.dp))
-                    Text(stringResource(Res.string.pole_account_session_memory_only), style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(stringResource(Res.string.pole_account_permissions_note), style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = { runCatching { uriHandler.openUri("https://myaccount.google.com/permissions") } }) {
-                        Text(stringResource(Res.string.pole_account_manage_google_access))
+                item {
+                    Column {
+                        when (status) {
+                            PoleAccountStatus.SignedOut -> {
+                                ActionButton(
+                                    icon = SimpIcons.PeopleAlt,
+                                    text = Res.string.pole_account_sign_in,
+                                    enable = !busy,
+                                ) {
+                                    onSignIn()
+                                }
+                            }
+
+                            PoleAccountStatus.SigningIn -> {
+                                // no actions while signing in
+                            }
+
+                            is PoleAccountStatus.AwaitingApproval -> {
+                                ActionButton(
+                                    icon = SimpIcons.OpenInNew,
+                                    text = Res.string.pole_account_open_link,
+                                ) {
+                                    runCatching { uriHandler.openUri(status.prompt.verificationUrl) }
+                                }
+                            }
+
+                            is PoleAccountStatus.SignedIn -> {
+                                if (!status.playlistsConnected && !status.connecting) {
+                                    ActionButton(
+                                        icon = SimpIcons.PlaylistAdd,
+                                        text = Res.string.pole_account_connect,
+                                        enable = !busy,
+                                    ) {
+                                        onConnect()
+                                    }
+                                }
+                                if (status.playlistsConnected) {
+                                    ActionButton(
+                                        icon = SimpIcons.LibraryMusic,
+                                        text = Res.string.pole_account_view_playlists,
+                                        enable = !busy,
+                                    ) {
+                                        onViewPlaylists()
+                                    }
+                                    ActionButton(
+                                        icon = SimpIcons.Close,
+                                        text = Res.string.pole_account_disconnect,
+                                        enable = !busy,
+                                    ) {
+                                        confirmingDisconnect = true
+                                    }
+                                }
+                                ActionButton(
+                                    icon = SimpIcons.Logout,
+                                    text = Res.string.pole_account_sign_out,
+                                    enable = !busy,
+                                ) {
+                                    confirmingSignOut = true
+                                }
+                                ActionButton(
+                                    icon = SimpIcons.Delete,
+                                    text = Res.string.pole_account_delete,
+                                    textColor = MaterialTheme.colorScheme.error,
+                                    iconColor = MaterialTheme.colorScheme.error,
+                                    enable = !busy,
+                                ) {
+                                    confirmingDelete = true
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                        Text(
+                            text = stringResource(Res.string.pole_account_session_memory_only),
+                            style = typo().bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (showGoogleAccessLink) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(Res.string.pole_account_permissions_note),
+                                style = typo().bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            TextButton(
+                                onClick = { runCatching { uriHandler.openUri("https://myaccount.google.com/permissions") } },
+                                modifier = Modifier.padding(top = 2.dp),
+                            ) {
+                                Text(stringResource(Res.string.pole_account_manage_google_access))
+                            }
+                        }
                     }
                 }
             }
@@ -168,8 +460,16 @@ internal fun PoleAccountDialog(
             onDismissRequest = { confirmingSignOut = false },
             title = { Text(stringResource(Res.string.pole_account_sign_out)) },
             text = { Text(stringResource(Res.string.pole_account_sign_out_confirm)) },
-            confirmButton = { TextButton(onClick = { confirmingSignOut = false; onSignOut() }) { Text(stringResource(Res.string.pole_account_sign_out)) } },
-            dismissButton = { TextButton(onClick = { confirmingSignOut = false }) { Text(stringResource(Res.string.cancel)) } },
+            confirmButton = {
+                TextButton(onClick = { confirmingSignOut = false; onSignOut() }) {
+                    Text(stringResource(Res.string.pole_account_sign_out))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingSignOut = false }) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            },
         )
     }
     if (confirmingDisconnect) {
@@ -177,8 +477,16 @@ internal fun PoleAccountDialog(
             onDismissRequest = { confirmingDisconnect = false },
             title = { Text(stringResource(Res.string.pole_account_disconnect)) },
             text = { Text(stringResource(Res.string.pole_account_disconnect_confirm)) },
-            confirmButton = { TextButton(onClick = { confirmingDisconnect = false; onDisconnectAndRevoke() }) { Text(stringResource(Res.string.pole_account_disconnect)) } },
-            dismissButton = { TextButton(onClick = { confirmingDisconnect = false }) { Text(stringResource(Res.string.cancel)) } },
+            confirmButton = {
+                TextButton(onClick = { confirmingDisconnect = false; onDisconnectAndRevoke() }) {
+                    Text(stringResource(Res.string.pole_account_disconnect))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingDisconnect = false }) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            },
         )
     }
     if (confirmingDelete) {
@@ -186,27 +494,15 @@ internal fun PoleAccountDialog(
             onDismissRequest = { confirmingDelete = false },
             title = { Text(stringResource(Res.string.pole_account_delete)) },
             text = { Text(stringResource(Res.string.pole_account_delete_confirm)) },
-            confirmButton = { TextButton(onClick = { confirmingDelete = false; onDeleteAccount() }) { Text(stringResource(Res.string.pole_account_delete)) } },
-            dismissButton = { TextButton(onClick = { confirmingDelete = false }) { Text(stringResource(Res.string.cancel)) } },
-        )
-    }
-}
-
-@Composable
-private fun ActionRow(text: String, enabled: Boolean, danger: Boolean = false, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(
-            text,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Start,
-            color = when {
-                !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
-                danger -> MaterialTheme.colorScheme.error
-                else -> MaterialTheme.colorScheme.primary
+            confirmButton = {
+                TextButton(onClick = { confirmingDelete = false; onDeleteAccount() }) {
+                    Text(stringResource(Res.string.pole_account_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingDelete = false }) {
+                    Text(stringResource(Res.string.cancel))
+                }
             },
         )
     }
