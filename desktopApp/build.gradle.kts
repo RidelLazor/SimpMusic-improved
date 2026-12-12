@@ -241,10 +241,15 @@ compose.desktop {
             }
             windows {
                 includeAllModules = true
+                // JPackage MSI versions must be MAJOR.MINOR.BUILD, while the app's
+                // display version may carry a fourth patch component (for example 2.7.5.2).
                 packageVersion =
                     libs.versions.version.name
                         .get()
                         .removeSuffix("-hf")
+                        .split(".")
+                        .take(3)
+                        .joinToString(".")
                 iconFile.set(rootDir.resolve("composeApp/icon/circle_app_icon.ico"))
             }
             linux {

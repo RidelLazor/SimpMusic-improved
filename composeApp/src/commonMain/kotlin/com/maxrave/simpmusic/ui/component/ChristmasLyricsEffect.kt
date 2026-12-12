@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.isActive
 import kotlin.math.PI
@@ -95,8 +96,10 @@ internal fun ChristmasLyricsOverlay(
     playing: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    if (!isChristmasSongTitle(title)) return
+    val isChristmas = remember(title) { isChristmasSongTitle(title) }
+    if (!isChristmas) return
 
+    val density = LocalDensity.current.density
     var phase by remember(title) { mutableFloatStateOf(0f) }
     LaunchedEffect(title, playing) {
         if (!playing) return@LaunchedEffect
@@ -116,10 +119,10 @@ internal fun ChristmasLyricsOverlay(
         // The faint edge wash suggests cold glass without dimming or tinting the lyric ink.
         drawRect(
             brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                0f to ICE.copy(alpha = 0.075f),
+                0f to ICE.copy(alpha = 0.16f),
                 0.18f to Color.Transparent,
                 0.82f to Color.Transparent,
-                1f to ICE.copy(alpha = 0.08f),
+                1f to ICE.copy(alpha = 0.17f),
                 startY = 0f,
                 endY = size.height,
             ),
@@ -130,8 +133,12 @@ internal fun ChristmasLyricsOverlay(
             val xBase = ((seed * 1.73f) % 1f) * size.width
             val y = ((seed + phase * (0.45f + (index % 5) * 0.09f)) % 1f) * size.height
             val sway = sin((phase * 2f * PI.toFloat() + index) * 0.9f) * (8f + (index % 4) * 4f)
-            val radius = 1.2f + (index % 4) * 0.62f
-            val alpha = 0.14f + (index % 3) * 0.055f
+            // Values are density-scaled: the first pass drew 1–3 *pixels*, which vanished at
+            // normal desktop viewing distance. Larger layered flakes now read as snowfall while
+            // remaining translucent enough to keep the words clear.
+            val radiusDp = if (index % 4 == 0) 4.2f + (index % 3) * 1.2f else 2.1f + (index % 4) * 0.6f
+            val radius = radiusDp * density
+            val alpha = if (index % 4 == 0) 0.52f + (index % 3) * 0.08f else 0.30f + (index % 3) * 0.08f
             val center = Offset((xBase + sway).coerceIn(0f, size.width), y)
             drawCircle(ICE.copy(alpha = alpha), radius = radius, center = center)
 
@@ -141,7 +148,7 @@ internal fun ChristmasLyricsOverlay(
                     val angle = armIndex * PI.toFloat() / 3f
                     val dx = cos(angle) * arm
                     val dy = sin(angle) * arm
-                    drawLine(ICE.copy(alpha = alpha * 0.75f), center - Offset(dx, dy), center + Offset(dx, dy), strokeWidth = 0.8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(ICE.copy(alpha = alpha * 0.75f), center - Offset(dx, dy), center + Offset(dx, dy), strokeWidth = 1.05.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
                 }
                 drawCircle(ICE.copy(alpha = alpha * 0.5f), radius = arm * 1.2f, center = center, style = Stroke(width = 0.45.dp.toPx()))
             }
@@ -149,7 +156,7 @@ internal fun ChristmasLyricsOverlay(
     }
 }
 
-private const val FLAKE_COUNT = 22
+private const val FLAKE_COUNT = 44
 private const val SNOW_CYCLE_SECONDS = 16f
 private const val GOLDEN_RATIO_FRACTION = 0.6180339f
 private val ICE = Color(0xFFBDEBFF)
