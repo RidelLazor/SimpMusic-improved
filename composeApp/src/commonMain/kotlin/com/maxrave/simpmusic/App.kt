@@ -73,6 +73,7 @@ import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.expect.Orientation
 import com.maxrave.simpmusic.expect.currentOrientation
 import com.maxrave.simpmusic.expect.openUrl
+import com.maxrave.simpmusic.expect.applyPoleUpdate
 import com.maxrave.simpmusic.google.PoleUpdateChecker
 import com.maxrave.simpmusic.google.PoleUpdateInfo
 import com.maxrave.simpmusic.expect.ui.LocalAppWindowHeight
@@ -178,6 +179,7 @@ fun App(
     val poleScope = rememberCoroutineScope()
     var poleUpdate by remember { mutableStateOf<PoleUpdateInfo?>(null) }
     var showPoleUpdateDialog by remember { mutableStateOf(false) }
+    var poleUpdateApplying by remember { mutableStateOf(false) }
     val intent by viewModel.intent.collectAsStateWithLifecycle()
     val showNotificationPermissionDialog by viewModel.showNotificationPermissionDialog.collectAsStateWithLifecycle()
 
@@ -948,20 +950,27 @@ fun App(
                                 poleScope.launch { runCatching { poleDataStore.putString("polemusic_seen_update_version", info.version) } }
                             },
                             confirmButton = {
-                                TextButton(onClick = {
-                                    showPoleUpdateDialog = false
-                                    poleScope.launch { runCatching { poleDataStore.putString("polemusic_seen_update_version", info.version) } }
-                                    openUrl(info.downloadUrl)
+                                TextButton(enabled = !poleUpdateApplying, onClick = {
+                                    poleUpdateApplying = true
+                                    poleScope.launch {
+                                        runCatching { poleDataStore.putString("polemusic_seen_update_version", info.version) }
+                                        val handled = runCatching { applyPoleUpdate(info.downloadUrl, info.version) }.getOrDefault(false)
+                                        if (!handled) {
+                                            poleUpdateApplying = false
+                                            showPoleUpdateDialog = false
+                                            openUrl(info.downloadUrl)
+                                        }
+                                    }
                                 }) { Text(stringResource(Res.string.download), style = typo().bodySmall) }
                             },
                             dismissButton = {
-                                TextButton(onClick = {
+                                TextButton(enabled = !poleUpdateApplying, onClick = {
                                     showPoleUpdateDialog = false
                                     poleScope.launch { runCatching { poleDataStore.putString("polemusic_seen_update_version", info.version) } }
                                 }) { Text(stringResource(Res.string.cancel), style = typo().bodySmall) }
                             },
                             title = { Text(info.title, style = typo().labelSmall) },
-                            text = { Text(info.notes, style = typo().bodySmall) },
+                            text = { Text(if (poleUpdateApplying) "Downloading update..." else info.notes, style = typo().bodySmall) },
                         )
                     }
                 }

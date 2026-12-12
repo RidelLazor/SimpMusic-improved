@@ -10,6 +10,10 @@ class PoleAccountActionsTest {
         override suspend fun signIn(idToken: String, nonce: String): PoleSession {
             check(idToken == "id" && nonce == "N".repeat(43)); return PoleSession("account", "session")
         }
+        override suspend fun startDeviceLink() = DeviceLinkStart("D".repeat(43), "ABCD-EFGH", "https://polemusic.example/verify", 300, 5)
+        override suspend fun pollDeviceLink(deviceCode: String) = DeviceLinkPoll.Pending
+        override suspend fun getAccount(session: PoleSession) = session
+        override suspend fun youtubeAccessToken(session: PoleSession) = BoundYouTubeAccess.fromVerified(session.accountId, "yt-token")
         override suspend fun bindYouTubeAccess(session: PoleSession, googleAccessToken: String) = BoundYouTubeAccess.fromVerified(session.accountId, googleAccessToken)
         override suspend fun logout(session: PoleSession) = Unit
         override suspend fun deleteAccount(session: PoleSession) = Unit

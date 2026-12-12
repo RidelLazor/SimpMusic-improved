@@ -41,9 +41,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.maxrave.simpmusic.ui.component.ActionButton
 import com.maxrave.simpmusic.ui.icon.LibraryMusic
 import com.maxrave.simpmusic.ui.icon.Close
@@ -246,34 +252,47 @@ internal fun PoleAccountDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Spacer(Modifier.width(24.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = SimpIcons.PeopleAlt,
+                                val pic = status.picture?.takeIf { it.isNotBlank() }
+                                if (pic != null) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(LocalPlatformContext.current)
+                                            .data(pic).diskCachePolicy(CachePolicy.ENABLED).diskCacheKey(pic).crossfade(true).build(),
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                                     )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = SimpIcons.PeopleAlt,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
                                 }
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(
-                                        text = stringResource(Res.string.pole_account_title),
+                                        text = status.name?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.pole_account_title),
                                         style = typo().labelMedium,
                                         color = MaterialTheme.colorScheme.onBackground,
                                     )
                                     Text(
                                         text = if (status.playlistsConnected) {
                                             stringResource(Res.string.pole_account_connected)
+                                        } else if (status.youtubeConnected) {
+                                            "YouTube playlists connected"
                                         } else {
                                             stringResource(Res.string.pole_account_signed_in)
                                         },
                                         style = typo().bodySmall,
-                                        color = if (status.playlistsConnected) {
+                                        color = if (status.playlistsConnected || status.youtubeConnected) {
                                             MaterialTheme.colorScheme.primary
                                         } else {
                                             MaterialTheme.colorScheme.onSurfaceVariant

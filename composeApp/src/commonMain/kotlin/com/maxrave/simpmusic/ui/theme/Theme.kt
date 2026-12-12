@@ -224,6 +224,10 @@ fun AppTheme(
                 style = if (appearance == PoleAppearance.BOLD || appearance == PoleAppearance.EXPRESSIVE) PaletteStyle.Vibrant else PaletteStyle.TonalSpot,
                 modifyColorScheme = { cs ->
                     when {
+                        // Keep expressive accents vivid while making broad reading surfaces neutral
+                        // and predictable, improving contrast across library and lyrics screens.
+                        appearance == PoleAppearance.EXPRESSIVE && !isDark -> cs.withNeutralLightSurfaces()
+                        appearance == PoleAppearance.EXPRESSIVE && !isAmoled && themeColorSource == DataStoreManager.THEME_COLOR_DEFAULT -> cs.withPoleDarkSurfaces()
                         appearance == PoleAppearance.EXPRESSIVE -> cs
                         !isDark -> cs.withNeutralLightSurfaces()
                         !isAmoled && themeColorSource == DataStoreManager.THEME_COLOR_DEFAULT -> cs.withPoleDarkSurfaces()

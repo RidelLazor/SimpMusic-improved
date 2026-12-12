@@ -47,6 +47,7 @@ internal interface PoleAccountGateway {
     suspend fun signIn(idToken: String, nonce: String): PoleSession
     suspend fun startDeviceLink(): DeviceLinkStart
     suspend fun pollDeviceLink(deviceCode: String): DeviceLinkPoll
+    suspend fun getAccount(session: PoleSession): PoleSession
     suspend fun bindYouTubeAccess(session: PoleSession, googleAccessToken: String): BoundYouTubeAccess
     suspend fun youtubeAccessToken(session: PoleSession): BoundYouTubeAccess
     suspend fun logout(session: PoleSession)
@@ -80,20 +81,27 @@ internal class PoleAccountClient(engine: HttpClientEngine, origin: String) : Pol
     }
 
     /** Only send the ID token over HTTPS; the server must cryptographically validate it. */
+    private fun parseSession(result: kotlinx.serialization.json.JsonObject): PoleSession {
+        val account = result.getValue("account_id").jsonPrimitive.contentOrNull
+        val token = result.getValue("session").jsonPrimitive.contentOrNull
+        require(account != null && account.matches(Regex("[A-Za-z0-9_-]{43}")))
+        require(token != null && token.matches(Regex("[A-Za-z0-9_-]{43}")))
+        val acc = result["account"]?.jsonObject
+        val name = acc?.get("name")?.jsonPrimitive?.contentOrNull
+        val email = acc?.get("email")?.jsonPrimitive?.contentOrNull
+        val picture = acc?.get("picture")?.jsonPrimitive?.contentOrNull?.takeIf { isSafeHttpsUrl(it) }
+        val youtube = acc?.get("youtube_connected")?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() == true
+        return PoleSession(account, token, name, email, picture, youtube)
+    }
+
     override suspend fun signIn(idToken: String, nonce: String): PoleSession {
         require(idToken.isNotBlank() && idToken.length <= 16384)
         require(nonce.matches(Regex("[A-Za-z0-9_-]{43}")))
         val payload = buildJsonObject { put("id_token", idToken); put("nonce", nonce) }.toString()
         val response = request { client.preparePost("$base/v1/auth/session") { contentType(ContentType.Application.Json); setBody(payload) } }
         if (response.status != 200) throw PoleAccountException()
-        return try {
-            val result = Json.parseToJsonElement(response.body).jsonObject
-            val account = result.getValue("account_id").jsonPrimitive.contentOrNull
-            val token = result.getValue("session").jsonPrimitive.contentOrNull
-            require(account != null && account.matches(Regex("[A-Za-z0-9_-]{43}")))
-            require(token != null && token.matches(Regex("[A-Za-z0-9_-]{43}")))
-            PoleSession(account, token)
-        } catch (e: CancellationException) { throw e } catch (_: Exception) { throw PoleAccountException() }
+        return try { parseSession(Json.parseToJsonElement(response.body).jsonObject) }
+        catch (e: CancellationException) { throw e } catch (_: Exception) { throw PoleAccountException() }
     }
 
     override suspend fun startDeviceLink(): DeviceLinkStart {
@@ -123,11 +131,8 @@ internal class PoleAccountClient(engine: HttpClientEngine, origin: String) : Pol
             val o = runCatching { Json.parseToJsonElement(response.body).jsonObject }.getOrNull()
             when (response.status) {
                 200 -> {
-                    val account = o?.get("account_id")?.jsonPrimitive?.contentOrNull
-                    val token = o?.get("session")?.jsonPrimitive?.contentOrNull
-                    require(account != null && account.matches(Regex("[A-Za-z0-9_-]{43}")))
-                    require(token != null && token.matches(Regex("[A-Za-z0-9_-]{43}")))
-                    DeviceLinkPoll.Approved(PoleSession(account, token))
+                    val obj = o ?: throw PoleAccountException()
+                    DeviceLinkPoll.Approved(parseSession(obj))
                 }
                 400 -> when (o?.get("error")?.jsonPrimitive?.contentOrNull) {
                     "authorization_pending" -> DeviceLinkPoll.Pending
@@ -168,6 +173,21 @@ internal class PoleAccountClient(engine: HttpClientEngine, origin: String) : Pol
     }
 
     /** Requires an explicit user action. Google access revocation is a separate operation. */
+    override suspend fun getAccount(session: PoleSession): PoleSession {
+        val response = request { client.prepareGet("$base/v1/account/me") { header(HttpHeaders.Authorization, "Bearer ${session.token}") } }
+        if (response.status != 200) throw PoleAccountException()
+        return try {
+            val obj = Json.parseToJsonElement(response.body).jsonObject
+            val id = obj.getValue("account_id").jsonPrimitive.contentOrNull
+            require(id != null && id == session.accountId)
+            val name = obj["name"]?.jsonPrimitive?.contentOrNull
+            val email = obj["email"]?.jsonPrimitive?.contentOrNull
+            val picture = obj["picture"]?.jsonPrimitive?.contentOrNull?.takeIf { isSafeHttpsUrl(it) }
+            val youtube = obj["youtube_connected"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() == true
+            PoleSession(session.accountId, session.token, name, email, picture, youtube)
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { throw PoleAccountException() }
+    }
+
     override suspend fun deleteAccount(session: PoleSession) {
         val response = request { client.prepareDelete("$base/v1/account/me") { header(HttpHeaders.Authorization, "Bearer ${session.token}") } }
         if (response.status != 204) throw PoleAccountException()
@@ -210,7 +230,7 @@ internal class PoleAccountClient(engine: HttpClientEngine, origin: String) : Pol
     catch (_: Exception) { throw PoleAccountException() }
 }
 /** In-memory only; not persisted or logged. */
-internal class PoleSession(val accountId: String, val token: String)
+internal class PoleSession(val accountId: String, val token: String, val name: String? = null, val email: String? = null, val picture: String? = null, val youtubeConnected: Boolean = false)
 /** Created only after the server confirms that the Google token belongs to the same account. */
 internal class BoundYouTubeAccess private constructor(val accountId: String, val token: String) {
     companion object {

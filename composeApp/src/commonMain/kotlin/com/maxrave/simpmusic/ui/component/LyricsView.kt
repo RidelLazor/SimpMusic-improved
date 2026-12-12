@@ -107,6 +107,14 @@ private const val TAG = "LyricsView"
 // playback, a wedged player — can never drift further than the granularity we already live with.
 private const val PLAYHEAD_TICK_MS = 50L
 
+/** Convert a lyric timestamp to the player’s 0–100 seek value; null means seeking is unavailable. */
+internal fun lyricSeekPercent(startTimeMs: String, totalMs: Long): Float? {
+    val start = startTimeMs.toLongOrNull() ?: return null
+    if (totalMs <= 0L) return null
+    return ((start.toDouble() / totalMs.toDouble()) * 100.0).coerceIn(0.0, 100.0).toFloat()
+}
+
+
 // After a rich-synced line's last fragment has been playing this long, show dots until the
 // next line starts. A long held vocal can still be playing: dots and lyrics animate together.
 private const val INTERLUDE_MIN_GAP_MS = 3_000L
@@ -433,6 +441,9 @@ fun LyricsView(
     romanizer: LyricsRomanizerRepository = koinInject(),
 ) {
     val listState = rememberLazyListState()
+    val sharedViewModel: SharedViewModel = koinInject()
+    val nowPlayingScreenData by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
+    val lyricControllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
     // AMLL drops blur to zero while the user is scrolling by hand (resolveBlurLevel:
     // `if (this.scrollState.isTouchScrolled || isFocused) return 0`) — you are reading ahead at
     // that moment, and out-of-focus text is not readable. Dragged, not isScrollInProgress: the
@@ -737,7 +748,7 @@ fun LyricsView(
                                                     Modifier
                                                 } else {
                                                     Modifier.clickable(interactionSource = lineInteraction, indication = null) {
-                                                        onLineClick(line.startTimeMs.toFloat() * 100 / timeLine.value.total)
+                                                        lyricSeekPercent(line.startTimeMs, timeLine.value.total)?.let(onLineClick)
                                                     }
                                                 },
                                         )
@@ -794,7 +805,7 @@ fun LyricsView(
                                         modifier =
                                             Modifier
                                                 .clickable(interactionSource = lineInteraction, indication = null) {
-                                                    onLineClick(line.startTimeMs.toFloat() * 100 / timeLine.value.total)
+                                                    lyricSeekPercent(line.startTimeMs, timeLine.value.total)?.let(onLineClick)
                                                 },
                                     )
                                 }
@@ -839,7 +850,7 @@ fun LyricsView(
                                                 indication = null,
                                                 enabled = lyricsData.lyrics.syncType == "LINE_SYNCED",
                                             ) {
-                                                onLineClick(line.startTimeMs.toFloat() * 100 / timeLine.value.total)
+                                                lyricSeekPercent(line.startTimeMs, timeLine.value.total)?.let(onLineClick)
                                             },
                                 )
                             }
@@ -862,7 +873,7 @@ fun LyricsView(
                                         enabled = lyricsData.lyrics.syncType == "LINE_SYNCED" ||
                                             lyricsData.lyrics.syncType == "RICH_SYNCED",
                                     ) {
-                                        onLineClick(line.startTimeMs.toFloat() * 100 / timeLine.value.total)
+                                        lyricSeekPercent(line.startTimeMs, timeLine.value.total)?.let(onLineClick)
                                     },
                         ) {
                             // Blur spans the FULL width; the gutter is applied inside it. Ordered
@@ -920,6 +931,11 @@ fun LyricsView(
                 }
             }
         }
+        ChristmasLyricsOverlay(
+            title = nowPlayingScreenData.nowPlayingTitle,
+            playing = lyricControllerState.isPlaying,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 
@@ -955,11 +971,11 @@ fun LyricsLineItem(
                 text = originalWords,
                 modifier = Modifier.fillMaxWidth(),
                 style = if (isBacking) typo().headlineMedium.copy(fontSize = 18.sp) else if (bold) typo().headlineLarge else typo().headlineMedium,
-                color = if (bold && isCurrent) Color.White else DimOriginalColor,
+                color = if (bold && isCurrent) androidx.compose.material3.MaterialTheme.colorScheme.onSurface else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
             )
             if (backingWords != null) {
                 LyricText(text = backingWords, alignmentText = originalWords, modifier = Modifier.fillMaxWidth(),
-                    style = typo().headlineMedium.copy(fontSize = 18.sp), color = if (isCurrent) Color.White else DimOriginalColor)
+                    style = typo().headlineMedium.copy(fontSize = 18.sp), color = if (isCurrent) androidx.compose.material3.MaterialTheme.colorScheme.onSurface else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f))
             }
             if (romanizedWords != null) {
                 LyricText(
@@ -979,7 +995,7 @@ fun LyricsLineItem(
                     alignmentText = originalWords,
                     modifier = Modifier.fillMaxWidth(),
                     style = typo().bodyMedium,
-                    color = if (bold && isCurrent) Color.Yellow else DimTranslatedColor,
+                    color = if (bold && isCurrent) androidx.compose.material3.MaterialTheme.colorScheme.secondary else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f),
                 )
             }
             Spacer(modifier = Modifier.height(if (hasFollowingBacking) 0.dp else 12.dp))

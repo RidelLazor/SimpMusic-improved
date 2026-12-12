@@ -20,7 +20,7 @@ internal sealed interface PoleAccountStatus {
     data object SignedOut : PoleAccountStatus
     data object SigningIn : PoleAccountStatus
     data class AwaitingApproval(val prompt: DeviceLinkPrompt) : PoleAccountStatus
-    data class SignedIn(val accountId: String, val playlistsConnected: Boolean, val connecting: Boolean = false) : PoleAccountStatus
+    data class SignedIn(val accountId: String, val playlistsConnected: Boolean, val connecting: Boolean = false, val name: String? = null, val picture: String? = null, val youtubeConnected: Boolean = false) : PoleAccountStatus
 }
 
 /**
@@ -46,6 +46,9 @@ internal class PoleAccountCoordinator(
     private val mutableStatus = MutableStateFlow<PoleAccountStatus>(PoleAccountStatus.SignedOut)
     val status: StateFlow<PoleAccountStatus> = mutableStatus.asStateFlow()
 
+    private fun signedIn(s: PoleSession, playlistsConnected: Boolean = playlistAccess != null, connecting: Boolean = false) =
+        PoleAccountStatus.SignedIn(s.accountId, playlistsConnected, connecting, s.name, s.picture, s.youtubeConnected)
+
     suspend fun signIn(getIdToken: suspend (nonce: String) -> String): Boolean {
         val operation = mutex.withLock {
             check(session == null) { "Sign out before changing accounts" }
@@ -65,7 +68,7 @@ internal class PoleAccountCoordinator(
                 if (generation != operation || session != null) false else {
                     session = newSession
                     playlistAccess = null
-                    mutableStatus.value = PoleAccountStatus.SignedIn(newSession.accountId, false)
+                    mutableStatus.value = signedIn(newSession, false)
                     true
                 }
             }
@@ -127,7 +130,7 @@ internal class PoleAccountCoordinator(
                             if (generation != operation || session != null) false else {
                                 session = poll.session
                                 playlistAccess = null
-                                mutableStatus.value = PoleAccountStatus.SignedIn(poll.session.accountId, false)
+                                mutableStatus.value = signedIn(poll.session, false)
                                 true
                             }
                         }
@@ -158,7 +161,7 @@ internal class PoleAccountCoordinator(
             if (deletingSession != null || pendingConsents.isNotEmpty()) return false
             generation += 1
             val operation = generation
-            mutableStatus.value = PoleAccountStatus.SignedIn(current.accountId, playlistAccess != null, true)
+            mutableStatus.value = signedIn(current, playlistAccess != null, true)
             val completion = CompletableDeferred<Unit>()
             pendingConsents.add(completion)
             Triple(operation, current, completion)
@@ -176,7 +179,7 @@ internal class PoleAccountCoordinator(
                 if (generation != start.first || session !== start.second) false else {
                     require(access.accountId == start.second.accountId)
                     playlistAccess = access
-                    mutableStatus.value = PoleAccountStatus.SignedIn(start.second.accountId, true)
+                    mutableStatus.value = signedIn(start.second, true)
                     true
                 }
             }
@@ -200,7 +203,7 @@ internal class PoleAccountCoordinator(
             generation += 1
             val access = playlistAccess
             playlistAccess = null
-            session?.let { mutableStatus.value = PoleAccountStatus.SignedIn(it.accountId, false) }
+            session?.let { mutableStatus.value = signedIn(it, false) }
             access
         } ?: return true
         return try { revoke(old.token); true } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
@@ -278,7 +281,7 @@ internal class PoleAccountCoordinator(
             if (deletingSession != null) return false
             generation += 1
             val operation = generation
-            mutableStatus.value = PoleAccountStatus.SignedIn(current.accountId, playlistAccess != null, true)
+            mutableStatus.value = signedIn(current, playlistAccess != null, true)
             val completion = CompletableDeferred<Unit>()
             pendingConsents.add(completion)
             Triple(operation, current, completion)
@@ -289,7 +292,7 @@ internal class PoleAccountCoordinator(
                 if (generation != start.first || session !== start.second) false else {
                     require(access.accountId == start.second.accountId)
                     playlistAccess = access
-                    mutableStatus.value = PoleAccountStatus.SignedIn(start.second.accountId, true)
+                    mutableStatus.value = signedIn(start.second, true)
                     true
                 }
             }
@@ -341,13 +344,13 @@ internal class PoleAccountCoordinator(
         if (generation == operation && session === current && playlistAccess === access) {
             generation += 1
             playlistAccess = null
-            current?.let { mutableStatus.value = PoleAccountStatus.SignedIn(it.accountId, false) }
+            current?.let { mutableStatus.value = signedIn(it, false) }
         }
     }
 
     private fun restoreStatus(operation: Long, current: PoleSession) {
         if (generation == operation && session === current) {
-            mutableStatus.value = PoleAccountStatus.SignedIn(current.accountId, playlistAccess != null)
+            mutableStatus.value = signedIn(current, playlistAccess != null)
         }
     }
 }

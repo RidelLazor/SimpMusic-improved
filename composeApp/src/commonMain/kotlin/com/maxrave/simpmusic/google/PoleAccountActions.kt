@@ -15,7 +15,11 @@ internal class PoleAccountActions(
     private val platform: PoleGooglePlatform,
 ) {
     suspend fun signIn(): Boolean = coordinator.signInWithDeviceLink(openLink = { prompt -> platform.openLink(prompt.verificationUrl) })
-    suspend fun connectPlaylists(): Boolean = coordinator.connectPlaylists(platform::playlistAccessToken)
+    suspend fun connectPlaylists(): Boolean {
+        // Prefer the YouTube access already connected to the PoleMusic account (no extra Google popup).
+        if (coordinator.connectPlaylistsFromAccount()) return true
+        return coordinator.connectPlaylists(platform::playlistAccessToken)
+    }
     suspend fun disconnectPlaylists(): Boolean = coordinator.disconnectPlaylists(platform::revokeAccess)
     /** Returns separate server/Google-provider outcomes; local state is cleared first. */
     suspend fun signOut(): PoleSignOutResult {

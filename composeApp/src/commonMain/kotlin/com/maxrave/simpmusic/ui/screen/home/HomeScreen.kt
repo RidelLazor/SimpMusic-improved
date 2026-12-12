@@ -1018,14 +1018,17 @@ private fun HomeAccountButton(
     poleAccountEntry: PoleAccountEntry,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val poleSignedIn = poleAccountEntry.status is PoleAccountStatus.SignedIn
+    val poleStatus = poleAccountEntry.status as? PoleAccountStatus.SignedIn
+    val poleSignedIn = poleStatus != null
     // Prefer the YouTube/profile name when present; otherwise show PoleMusic account state.
     val signedIn = !accountName.isNullOrBlank() || poleSignedIn
     val displayName = when {
         !accountName.isNullOrBlank() -> accountName
+        !poleStatus?.name.isNullOrBlank() -> poleStatus?.name.orEmpty()
         poleSignedIn -> stringResource(Res.string.pole_account_title)
         else -> stringResource(Res.string.guest)
     }
+    val avatarUrl = thumbnailUrl?.takeIf { it.isNotBlank() } ?: poleStatus?.picture?.takeIf { it.isNotBlank() }
     val hour = remember { now().time.hour }
     val greeting =
         stringResource(
@@ -1039,7 +1042,7 @@ private fun HomeAccountButton(
     Box {
         AccountAvatar(
             signedIn = signedIn,
-            thumbnailUrl = thumbnailUrl,
+            thumbnailUrl = avatarUrl,
             // The Create pill's height, as Apple sizes an avatar like the glass buttons beside it.
             size = 44.dp,
             contentDescription = displayName,
@@ -1064,7 +1067,7 @@ private fun HomeAccountButton(
             ) {
                 AccountAvatar(
                     signedIn = signedIn,
-                    thumbnailUrl = thumbnailUrl,
+                    thumbnailUrl = avatarUrl,
                     size = 40.dp,
                     contentDescription = null,
                 )
