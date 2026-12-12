@@ -1755,20 +1755,10 @@ class SharedViewModel(
                 if (lrclib is Resource.Success && lrclibData != null &&
                     !lrclibData.isDeleted(song.videoId, LyricsProvider.LRCLIB)
                 ) {
-                    restoreRichSyncWordBoundaries(original, lrclibData)?.let { return@withTimeoutOrNull it }
+                    restoreRichSyncWordBoundaries(original, lrclibData)
+                } else {
+                    null
                 }
-                // Only use the app's existing Spotify integration when the user enabled it.
-                // No external or leaked credentials are bundled or fetched.
-                if (dataStoreManager.spotifyLyrics.first() != TRUE) return@withTimeoutOrNull null
-                val track = song.toTrack()
-                val spotify = lyricsCanvasRepository.getSpotifyLyrics(
-                    dataStoreManager, "${song.title} $artist", duration, track.title,
-                    track.artists?.map { it.name }.orEmpty(),
-                ).firstOrNull()
-                val spotifyData = spotify?.data
-                if (spotify is Resource.Success && spotifyData != null &&
-                    !spotifyData.isDeleted(song.videoId, LyricsProvider.SPOTIFY)
-                ) restoreRichSyncWordBoundaries(original, spotifyData) else null
             }
         }
     }
@@ -1938,6 +1928,14 @@ class SharedViewModel(
         val data = result?.data
         if (result is Resource.Success && data != null && !data.isDeleted(song.videoId, LyricsProvider.LIRIQO)) {
             updateLyrics(song.videoId, duration, data, false, LyricsProvider.LIRIQO)
+            val repaired = repairSplitWords(data, song, artist, duration)
+            val stillShown = nowPlayingScreenData.value.lyricsData?.let { shown ->
+                shown.videoId == song.videoId && shown.lyricsProvider == LyricsProvider.LIRIQO && shown.lyrics.id == data.id
+            } == true
+            if (stillShown && repaired != null && !data.isDeleted(song.videoId, LyricsProvider.LIRIQO)) {
+                updateLyrics(song.videoId, duration, repaired, false, LyricsProvider.LIRIQO)
+            }
+            if (stillShown) getAITranslationLyrics(song.videoId, repaired ?: data)
         } else {
             getSimpMusicLyrics(song.videoId, song, artist, duration)
         }
