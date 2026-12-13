@@ -685,6 +685,7 @@ internal fun ExpressiveBelowTheFold(
                                     actions.onUIEvent(UIEvent.UpdateProgress(f))
                                 },
                                 backgroundColor = colorScheme.surfaceContainer,
+                                cinematic = true,
                             )
                         }
                     }
