@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.component
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -154,22 +156,40 @@ fun AppleMusicLyricsLineItem(
     fontSize: TextUnit = AppleMusicLyricFontSize,
     lineHeight: TextUnit = AppleMusicLyricLineHeight,
 ) {
+    val lyricColor by animateColorAsState(
+        targetValue = if (isCurrent) Color.White else AppleMusicInactiveLineColor,
+        animationSpec = tween(220),
+        label = "lyricLineColor",
+    )
+    val glowAlpha by animateFloatAsState(
+        targetValue = if (isCurrent) 0.20f else 0f,
+        animationSpec = tween(220),
+        label = "lyricLineGlow",
+    )
+    val lineGlow =
+        if (glowAlpha > 0.01f) {
+            Shadow(color = Color.White.copy(alpha = glowAlpha), blurRadius = 8f)
+        } else {
+            null
+        }
+
     Column(modifier = modifier.fillMaxWidth()) {
         Spacer(modifier = Modifier.height(if (isBacking) 2.dp else AppleMusicLyricGap))
         LyricText(
             text = originalWords,
             modifier = Modifier.fillMaxWidth(),
-            color = if (isCurrent) Color.White else AppleMusicInactiveLineColor,
+            color = lyricColor,
             style =
                 typo().headlineLarge.copy(
                     fontSize = if (isBacking) 18.sp else fontSize,
                     lineHeight = if (isBacking) 24.sp else lineHeight,
+                    shadow = if (isBacking) null else lineGlow,
                 ),
         )
         if (backingWords != null) {
             LyricText(text = backingWords, alignmentText = originalWords, modifier = Modifier.fillMaxWidth(),
                 style = typo().headlineLarge.copy(fontSize = 18.sp, lineHeight = 24.sp),
-                color = if (isCurrent) Color.White else AppleMusicInactiveLineColor)
+                color = lyricColor)
         }
         if (romanizedWords != null) {
             Spacer(modifier = Modifier.height(AppleMusicMainToSubGap))

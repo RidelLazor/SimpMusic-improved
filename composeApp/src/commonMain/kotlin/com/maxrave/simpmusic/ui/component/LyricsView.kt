@@ -42,7 +42,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -960,9 +963,18 @@ fun RichSyncLyricsLineItem(
                     Row {
                         group.forEach { piece ->
                             val index = piece.timingIndex
+                            val wordStartMs = parsedLine.words[index].startTimeMs
+                            val nextStartMs = parsedLine.words.getOrNull(index + 1)?.startTimeMs
+                            val wordEndMs =
+                                nextStartMs
+                                    ?: parsedLine.lineEndTimeMs.takeIf { it > wordStartMs && it != Long.MAX_VALUE }
+                                    ?: (wordStartMs + 500L)
                             AnimatedWord(
                                 word = piece.text,
                                 lineDirection = lineDirection,
+                                playheadMs = playhead,
+                                wordStartTimeMs = wordStartMs,
+                                wordEndTimeMs = wordEndMs,
                                 isActive = isCurrent && index == currentWordIndex,
                                 isPast = isCurrent && index < currentWordIndex,
                                 isCurrent = isCurrent,
@@ -1004,14 +1016,17 @@ fun RichSyncLyricsLineItem(
 private fun AnimatedWord(
     word: String,
     lineDirection: LayoutDirection,
+    playheadMs: State<Long>,
+    wordStartTimeMs: Long,
+    wordEndTimeMs: Long,
     isActive: Boolean,
     isPast: Boolean,
     isCurrent: Boolean,
     customFontSize: TextUnit? = null,
     pendingColorOverride: Color? = null,
 ) {
-    // Render each timed word as one shaped text run. Avoid per-glyph layers and transforms so
-    // wraps, pauses, and RTL shaping stay stable across Android and Desktop.
+    // Keep each word as a single shaped text run. Only the active word gets a lightweight reveal
+    // clip and soft text shadow—no per-character nodes, glyph transforms, or offscreen glow layers.
     val wordDirection = remember(word, lineDirection) {
         val fallback =
             if (lineDirection == LayoutDirection.Rtl) Bidi.DIRECTION_DEFAULT_RIGHT_TO_LEFT
@@ -1022,12 +1037,47 @@ private fun AnimatedWord(
         fontSize = customFontSize ?: typo().headlineLarge.fontSize,
         textDirection = wordDirection,
     )
-    val color = when {
-        !isCurrent -> pendingColorOverride ?: DimOriginalColor
-        isPast || isActive -> Color.White
-        else -> pendingColorOverride ?: DimRichPendingColor
+    val restingColor = pendingColorOverride ?: DimRichPendingColor
+
+    when {
+        !isCurrent -> {
+            Text(text = word, style = style, color = DimOriginalColor)
+            return
+        }
+        isPast -> {
+            Text(text = word, style = style, color = Color.White)
+            return
+        }
+        !isActive -> {
+            Text(text = word, style = style, color = restingColor)
+            return
+        }
     }
-    Text(text = word, style = style, color = color)
+
+    // The frame-interpolated playhead advances only this active word. The wipe follows lyric timing
+    // smoothly between player ticks, but remains bounded to the word's own interval.
+    val progress by remember(playheadMs, wordStartTimeMs, wordEndTimeMs, isActive, isPast) {
+        derivedStateOf {
+            val duration = (wordEndTimeMs - wordStartTimeMs).coerceAtLeast(1L)
+            ((playheadMs.value - wordStartTimeMs).toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+        }
+    }
+    Box {
+        Text(text = word, style = style, color = restingColor)
+        Text(
+            text = word,
+            modifier = Modifier.drawWithContent {
+                val edge = size.width * progress
+                if (wordDirection == TextDirection.Rtl) {
+                    clipRect(left = size.width - edge, right = size.width) { this@drawWithContent.drawContent() }
+                } else {
+                    clipRect(left = 0f, right = edge) { this@drawWithContent.drawContent() }
+                }
+            },
+            style = style.copy(shadow = Shadow(color = Color.White.copy(alpha = 0.28f), blurRadius = 8f)),
+            color = Color.White,
+        )
+    }
 }
 
 /**
